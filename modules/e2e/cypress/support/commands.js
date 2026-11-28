@@ -30,3 +30,11 @@ Cypress.Commands.add("visitHydrated", (url) => {
   cy.visit(url);
   cy.get("html[data-hydrated]");
 });
+
+// react-dnd applies a dragover on the next animation frame, so a drop fired in
+// the same frame reads the pointer position from dragstart instead.
+Cypress.Commands.add("nextFrame", () =>
+  cy
+    .window()
+    .then((win) => new Cypress.Promise((resolve) => win.requestAnimationFrame(() => resolve()))),
+);

@@ -30,6 +30,7 @@ function dragAndDrop(src, dst) {
   const dataTransfer = new DataTransfer();
   src.trigger("dragstart", { dataTransfer });
   dst.trigger("dragover", { dataTransfer });
+  cy.nextFrame();
   dst.trigger("drop", { dataTransfer });
   dst.trigger("dragend", { dataTransfer });
 }
