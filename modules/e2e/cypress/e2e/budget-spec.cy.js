@@ -33,13 +33,14 @@ function dragAndDrop(src, dst) {
      registers the row as a drop target. Send the pointer at the middle of the
      target row so computeDrop takes its folder branch. */
   dst.then(($dst) => {
-    $dst[0].scrollIntoView({ block: "center" });
-    const rect = $dst[0].getBoundingClientRect();
+    const row = $dst.closest("[role=treeitem]")[0];
+    row.scrollIntoView({ block: "center" });
+    const rect = row.getBoundingClientRect();
     const pointer = { clientX: rect.x + rect.width / 2, clientY: rect.y + rect.height / 2 };
     cy.wrap($dst)
       .trigger("dragenter", { dataTransfer, scrollBehavior: false, ...pointer })
       .trigger("dragover", { dataTransfer, scrollBehavior: false, ...pointer })
       .trigger("drop", { dataTransfer, scrollBehavior: false, ...pointer });
   });
-  src.trigger("dragend", { dataTransfer });
+  cy.window().trigger("dragend", { dataTransfer });
 }
