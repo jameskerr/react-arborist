@@ -349,7 +349,7 @@ export class TreeApi<T> {
   edit(node: string | IdObj | T): Promise<EditResult> {
     const id = this.identify(node);
     this.resolveEdit({ cancelled: true });
-    this.scrollTo(id);
+    this.scrollQuietly(id);
     this.dispatch(edit(id));
     this.redrawList(this.get(id)?.rowIndex ?? 0);
     return new Promise((resolve) => {
@@ -414,7 +414,7 @@ export class TreeApi<T> {
       this.select(node);
     } else {
       this.dispatch(focus(this.identify(node)));
-      if (opts.scroll !== false) this.scrollTo(node);
+      if (opts.scroll !== false) this.scrollQuietly(node);
       if (this.focusedNode) safeRun(this.props.onFocus, this.focusedNode);
     }
   }
@@ -457,7 +457,7 @@ export class TreeApi<T> {
         mostRecent: id,
       });
     }
-    this.scrollTo(id, opts.align);
+    this.scrollQuietly(id, opts.align);
     if (this.focusedNode && changeFocus) {
       safeRun(this.props.onFocus, this.focusedNode);
     }
@@ -480,7 +480,7 @@ export class TreeApi<T> {
       this.dispatch(selection.anchor(node.id));
       this.dispatch(selection.mostRecent(node.id));
     }
-    this.scrollTo(node, opts.align);
+    this.scrollQuietly(node, opts.align);
     if (this.focusedNode && changeFocus) {
       safeRun(this.props.onFocus, this.focusedNode);
     }
@@ -500,7 +500,7 @@ export class TreeApi<T> {
       this.dispatch(selection.add(selectableNodes.map((n) => n.id)));
       this.dispatch(selection.mostRecent(id));
     }
-    this.scrollTo(id);
+    this.scrollQuietly(id);
     if (this.focusedNode) safeRun(this.props.onFocus, this.focusedNode);
     safeRun(this.props.onSelect, this.selectedNodes);
   }
@@ -733,7 +733,7 @@ export class TreeApi<T> {
         }
       }
       this.redrawList();
-      this.scrollTo(this.focusedNode);
+      this.scrollQuietly(this.focusedNode);
     }
   }
 
@@ -775,6 +775,12 @@ export class TreeApi<T> {
         // Only waitFor giving up is ignored; errors thrown while scrolling reject.
         () => {},
       );
+  }
+
+  /* For scrolls that are a side effect of focus, selection or editing: nobody
+     awaits them, so a rejection would surface as an unhandled one. */
+  private scrollQuietly(identity: Identity | T, align?: Align) {
+    this.scrollTo(identity, align)?.catch(() => {});
   }
 
   /**

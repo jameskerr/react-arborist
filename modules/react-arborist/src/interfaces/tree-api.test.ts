@@ -370,15 +370,30 @@ describe("scrollTo stops waiting for an id that never appears (#403)", () => {
 });
 
 describe("scrollTo surfaces errors thrown while scrolling", () => {
-  test("rejects with the error from scrollToItem", async () => {
+  function setup() {
     const store = createStore(rootReducer);
     const scrollToItem = jest.fn(() => {
       throw new Error("scroll failed");
     });
     const list = { current: { scrollToItem } as any };
-    const api = new TreeApi(store, { data: rowData }, list, { current: null });
+    return { api: new TreeApi(store, { data: rowData }, list, { current: null }), scrollToItem };
+  }
+
+  test("rejects with the error from scrollToItem", async () => {
+    const { api } = setup();
     await expect(api.scrollTo("b")).rejects.toThrow("scroll failed");
   });
+
+  test.each(["focus", "select", "selectMulti", "selectContiguous", "edit"] as const)(
+    "%s does not turn it into an unhandled rejection",
+    async (method) => {
+      const { api, scrollToItem } = setup();
+      api[method]("b");
+      // Node rethrows an unhandled rejection once the task ends, which fails this test.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(scrollToItem).toHaveBeenCalled();
+    },
+  );
 });
 
 describe("a newer scrollTo replaces an older one that is still waiting", () => {
