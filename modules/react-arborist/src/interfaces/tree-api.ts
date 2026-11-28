@@ -46,6 +46,7 @@ export class TreeApi<T> {
   /** Type-to-find buffer. It resets 600ms after the last key and is cleared
    * when the tree unmounts, so the timer doesn't outlive the instance. */
   private typeaheadTerm = "";
+  private typeaheadMatched = false;
   private typeaheadTimeout: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
@@ -661,9 +662,9 @@ export class TreeApi<T> {
     this.pendingHover = null;
   }
 
-  /** True while a type-to-find term is accumulating. */
+  /** True while a matching type-to-find term is accumulating. */
   get isSearching() {
-    return this.typeaheadTerm !== "";
+    return this.typeaheadTerm !== "" && this.typeaheadMatched;
   }
 
   /** Append a character to the type-to-find term and focus the first visible
@@ -673,6 +674,7 @@ export class TreeApi<T> {
     this.typeaheadTerm += key.toLowerCase();
     this.typeaheadTimeout = setTimeout(() => {
       this.typeaheadTerm = "";
+      this.typeaheadMatched = false;
       this.typeaheadTimeout = null;
     }, 600);
 
@@ -688,6 +690,7 @@ export class TreeApi<T> {
       );
     });
 
+    this.typeaheadMatched = Boolean(node);
     if (node) this.focus(node.id);
   }
 
@@ -695,6 +698,7 @@ export class TreeApi<T> {
     if (this.typeaheadTimeout) clearTimeout(this.typeaheadTimeout);
     this.typeaheadTimeout = null;
     this.typeaheadTerm = "";
+    this.typeaheadMatched = false;
   }
 
   drop() {

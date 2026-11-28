@@ -435,8 +435,9 @@ test("Backspace skips a sibling that is deleted with its selected parent", async
   expect(ref.current!.focusedNode?.id).toBe("4");
 });
 
-test("Backspace focuses the collapsed parent when every selected node is hidden", async () => {
+test("Backspace skips selected nodes that are hidden inside a collapsed folder", async () => {
   const ref = createRef<TreeApi<Datum> | undefined>();
+  const onDelete = jest.fn();
   render(
     <Tree<Datum>
       data={[
@@ -454,7 +455,7 @@ test("Backspace focuses the collapsed parent when every selected node is hidden"
       ]}
       openByDefault
       ref={ref}
-      onDelete={jest.fn()}
+      onDelete={onDelete}
     />,
   );
   const tree = screen.getByRole("tree");
@@ -469,7 +470,7 @@ test("Backspace focuses the collapsed parent when every selected node is hidden"
     fireEvent.keyDown(tree, { key: "Backspace" });
   });
 
-  expect(ref.current!.focusedNode?.id).toBe("f");
+  expect(onDelete).not.toHaveBeenCalled();
 });
 
 test("Backspace deletes the selected row, not the row that has focus", async () => {
@@ -578,4 +579,145 @@ test("Backspace on single node at end of root falls back to previous node rather
 
   expect(onDelete).toHaveBeenCalledWith(expect.objectContaining({ ids: ["b"] }));
   expect(ref.current!.focusedNode?.id).toBe("a");
+});
+
+test("pressing Backspace twice deletes the selected row then the newly focused row", async () => {
+  const ref = createRef<TreeApi<Datum> | undefined>();
+  const treeData: Datum[] = [
+    { id: "a", name: "A" },
+    { id: "b", name: "B" },
+    { id: "c", name: "C" },
+  ];
+  const onDelete = jest.fn();
+  const { rerender } = render(
+    <Tree<Datum> data={treeData} openByDefault ref={ref} onDelete={onDelete} />,
+  );
+  const tree = screen.getByRole("tree");
+
+  await act(async () => {
+    ref.current!.select("a");
+  });
+  await act(async () => {
+    fireEvent.keyDown(tree, { key: "Backspace" });
+  });
+  expect(onDelete).toHaveBeenNthCalledWith(1, expect.objectContaining({ ids: ["a"] }));
+  expect(ref.current!.focusedNode?.id).toBe("b");
+
+  await act(async () => {
+    rerender(<Tree<Datum> data={treeData.slice(1)} openByDefault ref={ref} onDelete={onDelete} />);
+  });
+  await act(async () => {
+    fireEvent.keyDown(tree, { key: "Backspace" });
+  });
+  expect(onDelete).toHaveBeenNthCalledWith(2, expect.objectContaining({ ids: ["b"] }));
+  expect(ref.current!.focusedNode?.id).toBe("c");
+});
+
+test("Backspace deletes the focused visible row when the selection is hidden by searchTerm", async () => {
+  const ref = createRef<TreeApi<Datum> | undefined>();
+  const onDelete = jest.fn();
+  const treeData: Datum[] = [
+    { id: "x", name: "xray" },
+    { id: "y", name: "yellow" },
+  ];
+  const { rerender } = render(
+    <Tree<Datum> data={treeData} searchTerm="" openByDefault ref={ref} onDelete={onDelete} />,
+  );
+  const tree = screen.getByRole("tree");
+
+  await act(async () => {
+    ref.current!.select("x");
+    rerender(
+      <Tree<Datum>
+        data={treeData}
+        searchTerm="yellow"
+        openByDefault
+        ref={ref}
+        onDelete={onDelete}
+      />,
+    );
+  });
+  await act(async () => {
+    ref.current!.focus("y", { scroll: false });
+  });
+  await act(async () => {
+    fireEvent.keyDown(tree, { key: "Backspace" });
+  });
+
+  expect(onDelete).toHaveBeenCalledWith(expect.objectContaining({ ids: ["y"] }));
+});
+
+test("Backspace after deselecting anchors focus on the focused row instead of stale mostRecent", async () => {
+  const ref = createRef<TreeApi<Datum> | undefined>();
+  const onDelete = jest.fn();
+  const treeData: Datum[] = [
+    { id: "1", name: "row 1" },
+    { id: "2", name: "row 2" },
+    { id: "3", name: "row 3" },
+    { id: "10", name: "row 10" },
+  ];
+  render(<Tree<Datum> data={treeData} openByDefault ref={ref} onDelete={onDelete} />);
+  const tree = screen.getByRole("tree");
+
+  await act(async () => {
+    ref.current!.select("10");
+    ref.current!.deselect("10");
+    ref.current!.focus("2", { scroll: false });
+  });
+  await act(async () => {
+    fireEvent.keyDown(tree, { key: "Backspace" });
+  });
+
+  expect(onDelete).toHaveBeenCalledWith(expect.objectContaining({ ids: ["2"] }));
+  expect(ref.current!.focusedNode?.id).toBe("3");
+});
+
+test("plain Alt+a and Alt+A do not trigger onCreate or type-to-find", async () => {
+  const ref = createRef<TreeApi<Datum> | undefined>();
+  const onCreate = jest.fn();
+  const treeData: Datum[] = [
+    { id: "1", name: "alpha" },
+    { id: "2", name: "beta" },
+  ];
+  const { unmount } = render(<Tree<Datum> data={treeData} ref={ref} onCreate={onCreate} />);
+  const tree = screen.getByRole("tree");
+
+  await act(async () => {
+    ref.current!.focus("2", { scroll: false });
+    fireEvent.keyDown(tree, { key: "a", altKey: true });
+    fireEvent.keyDown(tree, { key: "A", altKey: true });
+  });
+  expect(onCreate).not.toHaveBeenCalled();
+  unmount();
+
+  const refWithoutCreate = createRef<TreeApi<Datum> | undefined>();
+  render(<Tree<Datum> data={treeData} ref={refWithoutCreate} />);
+  const treeWithoutCreate = screen.getByRole("tree");
+
+  await act(async () => {
+    refWithoutCreate.current!.focus("2", { scroll: false });
+    fireEvent.keyDown(treeWithoutCreate, { key: "a", altKey: true });
+    fireEvent.keyDown(treeWithoutCreate, { key: "A", altKey: true });
+  });
+  expect(refWithoutCreate.current!.focusedNode?.id).toBe("2");
+});
+
+test("Space still toggles a folder after an unmatched type-to-find key", async () => {
+  const ref = createRef<TreeApi<Datum> | undefined>();
+  render(
+    <Tree<Datum>
+      data={[{ id: "f", name: "folder", children: [{ id: "c", name: "child" }] }]}
+      openByDefault={false}
+      ref={ref}
+    />,
+  );
+  const tree = screen.getByRole("tree");
+
+  await act(async () => {
+    ref.current!.focus("f", { scroll: false });
+    fireEvent.keyDown(tree, { key: "z" });
+    fireEvent.keyDown(tree, { key: " " });
+  });
+
+  expect(ref.current!.get("f")?.isOpen).toBe(true);
 });

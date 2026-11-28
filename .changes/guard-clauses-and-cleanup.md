@@ -6,6 +6,6 @@ Keyboard shortcuts no longer corrupt type-to-find: PageDown used to fall through
 
 `A` without an `onCreate` handler now runs type-to-find instead of doing nothing, matching what a plain character does.
 
-With multiple nodes selected, Backspace moves focus to the nearest visible row that survives the deletion, including skipping rows that are inside a selected folder and so are deleted with it. With a single node selected, Backspace now focuses the previous visible row instead of the root when there is no next sibling.
+Backspace now deletes the visible selected rows rather than the focused row when the two differ (arrowing moves focus without selecting, and selected rows hidden by a search filter or collapsed folder are skipped), falling back to the focused row when no visible row is selected. Deleted ids are also cleared from the selection so pressing Backspace again deletes the newly focused row, and focus moves to the nearest visible row that survives the deletion (skipping descendants inside a selected folder, or moving to the previous visible row at the end of root).
 
 Internally, the keyboard commands moved into one table of small handlers, so the tree's keydown branch is no longer 200 lines long, and the duplicated `computeDrop` branches are merged.

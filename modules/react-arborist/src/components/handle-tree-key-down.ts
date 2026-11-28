@@ -1,7 +1,8 @@
 import type React from "react";
 import type { NodeApi } from "../interfaces/node-api.js";
 import type { TreeApi } from "../interfaces/tree-api.js";
-import { dfs, focusNextElement, focusPrevElement } from "../utils.js";
+import { actions as selection } from "../state/selection-slice.js";
+import { focusNextElement, focusPrevElement } from "../utils.js";
 
 function isEditableTarget(target: EventTarget | null, currentTarget: EventTarget | null): boolean {
   return (
@@ -11,15 +12,6 @@ function isEditableTarget(target: EventTarget | null, currentTarget: EventTarget
       target.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])"),
     )
   );
-}
-
-/* The raw selection/focus ids can point inside a collapsed folder, where
-   tree.get() returns null because the node is not in idToIndex. Walk up to the
-   nearest ancestor that is currently visible. */
-function visibleAnchor<T>(tree: TreeApi<T>, id: string | null): NodeApi<T> | null {
-  let node = id ? dfs(tree.root, id) : null;
-  while (node && !(node.id in tree.idToIndex)) node = node.parent;
-  return node && !node.isRoot ? node : null;
 }
 
 /* Focus the nearest visible row that survives deleting `ids`. A selected folder
@@ -35,11 +27,12 @@ function nextFocusAfterDelete<T>(tree: TreeApi<T>, ids: string[]): NodeApi<T> | 
     return true;
   };
 
-  /* The most recently selected row is the one under the cursor. When it sits
-     inside a collapsed folder, the raw id is not visible; walk up to the
-     folder itself, or fall back to the focused row. */
-  const selection = tree.state.nodes.selection.mostRecent;
-  const anchor = visibleAnchor(tree, selection) ?? visibleAnchor(tree, tree.state.nodes.focus.id);
+  /* Only anchor on selection.mostRecent when it is actually one of the rows
+     being deleted; deselect() leaves mostRecent behind, so otherwise fall back
+     to the focused row. */
+  const mostRecent = tree.state.nodes.selection.mostRecent;
+  const anchorId = mostRecent && idSet.has(mostRecent) ? mostRecent : tree.state.nodes.focus.id;
+  const anchor = anchorId ? tree.get(anchorId) : null;
   const start = Math.max(anchor?.rowIndex ?? 0, 0);
 
   for (let i = start; i < nodes.length; i++) {
@@ -53,17 +46,21 @@ function nextFocusAfterDelete<T>(tree: TreeApi<T>, ids: string[]): NodeApi<T> | 
 
 function handleBackspace<T>(_e: React.KeyboardEvent<HTMLDivElement>, tree: TreeApi<T>) {
   if (!tree.props.onDelete) return;
-  /* Delete what is selected, not merely what is focused: arrow keys move focus
-     without selecting, and Backspace must not delete that row. A focus with no
-     selection still deletes the focused row, as before. */
-  const ids = tree.selectedIds.size
-    ? Array.from(tree.selectedIds)
+  /* Delete visible selected rows rather than the focused row when the two
+     differ (arrowing moves focus without selecting), and skip rows hidden by
+     a search filter or collapsed folder so Backspace never deletes rows the
+     user cannot see. Fall back to the focused row when no visible rows are
+     selected. */
+  const visibleSelected = Array.from(tree.selectedIds).filter((id) => id in tree.idToIndex);
+  const ids = visibleSelected.length
+    ? visibleSelected
     : tree.focusedNode
       ? [tree.focusedNode.id]
       : [];
   if (ids.length === 0) return;
 
   const nextFocus = nextFocusAfterDelete(tree, ids);
+  if (visibleSelected.length) tree.dispatch(selection.remove(ids));
   if (nextFocus) tree.focus(nextFocus, { scroll: false });
   tree.delete(ids);
 }
@@ -169,14 +166,30 @@ function handleTab<T>(e: React.KeyboardEvent<HTMLDivElement>, _tree: TreeApi<T>)
   }
 }
 
+/* Non-character keys (Escape, F5) and shortcuts (Cmd+C, Ctrl+V) must not
+   reach create/typeahead. AltGr reports ctrlKey+altKey and macOS
+   Option-composed letters report altKey, so those still count as characters.
+   A plain Alt+letter on Windows/Linux (Alt+D, Alt+A) does not. */
+function isPlainCharacterKey(e: React.KeyboardEvent<HTMLDivElement>): boolean {
+  if (e.key.length !== 1) return false;
+  if (e.metaKey || (e.ctrlKey && !e.altKey)) return false;
+  if (e.altKey && !e.getModifierState("AltGraph") && /^[a-z0-9]$/i.test(e.key)) {
+    return false;
+  }
+  return true;
+}
+
 function handleCreateWithKey<T>(e: React.KeyboardEvent<HTMLDivElement>, tree: TreeApi<T>) {
-  if (e.metaKey || e.ctrlKey) {
+  if ((e.metaKey || e.ctrlKey) && !e.altKey) {
     /* Take the shortcut even when multi-selection is off; otherwise the
        browser selects the whole page instead. */
     e.preventDefault();
     if (tree.props.disableMultiSelection) return;
     tree.selectAll();
-  } else if (tree.props.onCreate) {
+    return;
+  }
+  if (!isPlainCharacterKey(e)) return;
+  if (tree.props.onCreate) {
     tree.createLeaf();
   } else {
     tree.typeahead(e.key);
@@ -184,7 +197,7 @@ function handleCreateWithKey<T>(e: React.KeyboardEvent<HTMLDivElement>, tree: Tr
 }
 
 function handleCreateFolder<T>(e: React.KeyboardEvent<HTMLDivElement>, tree: TreeApi<T>) {
-  if (e.metaKey || e.ctrlKey) return;
+  if (!isPlainCharacterKey(e)) return;
   if (tree.props.onCreate) {
     tree.createInternal();
   } else {
@@ -249,13 +262,7 @@ export function handleTreeKeyDown<T>(e: React.KeyboardEvent<HTMLDivElement>, tre
     return;
   }
 
-  /* Non-character keys (Escape, F5) and shortcuts (Cmd+C, Ctrl+V) must not
-     reach the typeahead. AltGr reports ctrlKey+altKey and macOS Option-composed
-     letters report altKey, so those still count as characters. A plain
-     Alt+letter on Windows/Linux (Alt+D focuses the address bar) does not. */
-  if (e.key.length !== 1) return;
-  if (e.metaKey || (e.ctrlKey && !e.altKey)) return;
-  if (e.altKey && !e.getModifierState("AltGraph") && /^[a-z0-9]$/i.test(e.key)) return;
+  if (!isPlainCharacterKey(e)) return;
 
   tree.typeahead(e.key);
 }
