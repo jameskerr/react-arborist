@@ -5,7 +5,7 @@
 
 describe("Drag Nodes Out Demo", () => {
   beforeEach(() => {
-    cy.visit("http://localhost:3000/drag-out");
+    cy.visitHydrated("http://localhost:3000/drag-out");
     cy.get("[role=treeitem]").as("item");
   });
 
