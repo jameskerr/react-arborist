@@ -23,3 +23,10 @@
 //
 // -- This will overwrite an existing command --
 // Cypress.Commands.overwrite('visit', (originalFn, url, options) => { ... })
+
+// The showcase is a static export, so rows are on the page before React has
+// hydrated and attached any handlers; drags fired in that window do nothing.
+Cypress.Commands.add("visitHydrated", (url) => {
+  cy.visit(url);
+  cy.get("html[data-hydrated]");
+});
