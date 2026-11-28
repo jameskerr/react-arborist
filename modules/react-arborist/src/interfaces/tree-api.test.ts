@@ -364,7 +364,39 @@ describe("scrollTo stops waiting for an id that never appears (#403)", () => {
     const done = api.scrollTo("missing");
     jest.runAllTimers();
     await done;
+    expect(jest.getTimerCount()).toBe(0);
     expect(list.current.scrollToItem).not.toHaveBeenCalled();
+  });
+});
+
+describe("scrollTo surfaces errors thrown while scrolling", () => {
+  test("rejects with the error from scrollToItem", async () => {
+    const store = createStore(rootReducer);
+    const scrollToItem = jest.fn(() => {
+      throw new Error("scroll failed");
+    });
+    const list = { current: { scrollToItem } as any };
+    const api = new TreeApi(store, { data: rowData }, list, { current: null });
+    await expect(api.scrollTo("b")).rejects.toThrow("scroll failed");
+  });
+});
+
+describe("a newer scrollTo replaces an older one that is still waiting", () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  test("the older call does not scroll when its row appears later", async () => {
+    const store = createStore(rootReducer);
+    const list = { current: { scrollToItem: jest.fn() } as any };
+    const api = new TreeApi(store, { data: rowData }, list, { current: null });
+    const older = api.scrollTo("late");
+    await api.scrollTo("b");
+    api.update({ data: [...rowData, { id: "late" }] });
+    jest.runAllTimers();
+    await older;
+    expect(jest.getTimerCount()).toBe(0);
+    expect(list.current.scrollToItem).toHaveBeenCalledTimes(1);
+    expect(list.current.scrollToItem).toHaveBeenCalledWith(1, "smart");
   });
 });
 

@@ -43,6 +43,7 @@ export class TreeApi<T> {
    * the last hover of a frame wins, whichever row produced it. */
   private pendingHover: { drop: DropResult | null; cursor: Cursor | null } | null = null;
   private hoverThrottle = createAnimationFrameThrottle();
+  private scrollToken = 0;
 
   constructor(
     public store: Store<RootState, Actions>,
@@ -755,21 +756,25 @@ export class TreeApi<T> {
   scrollTo(identity: Identity | T, align: Align = "smart") {
     if (!identity) return;
     const id = this.identify(identity);
+    const token = ++this.scrollToken;
+    const superseded = () => token !== this.scrollToken;
     this.openParents(id);
     return utils
-      .waitFor(() => id in this.idToIndex)
-      .then(() => {
-        const index = this.idToIndex[id];
-        if (index === undefined) return;
-        this.list.current?.scrollToItem(index, align);
-        /* react-window only scrolls vertically. A deeply nested node is
-           indented by level * indent and can sit past the right edge when rows
-           overflow horizontally, so bring it into view ourselves (#220). */
-        this.scrollToNodeHorizontally(this.get(id));
-      })
-      .catch(() => {
-        // Id: ${id} never appeared in the list.
-      });
+      .waitFor(() => superseded() || id in this.idToIndex)
+      .then(
+        () => {
+          if (superseded()) return;
+          const index = this.idToIndex[id];
+          if (index === undefined) return;
+          this.list.current?.scrollToItem(index, align);
+          /* react-window only scrolls vertically. A deeply nested node is
+             indented by level * indent and can sit past the right edge when rows
+             overflow horizontally, so bring it into view ourselves (#220). */
+          this.scrollToNodeHorizontally(this.get(id));
+        },
+        // Only waitFor giving up is ignored; errors thrown while scrolling reject.
+        () => {},
+      );
   }
 
   /**
