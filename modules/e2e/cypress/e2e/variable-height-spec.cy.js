@@ -13,7 +13,7 @@
 
 describe("Variable Row Height Demo", () => {
   beforeEach(() => {
-    cy.visit("http://localhost:3000/variable-height");
+    cy.visitHydrated("http://localhost:3000/variable-height");
     cy.get("[role=treeitem]").as("item");
   });
 

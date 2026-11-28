@@ -2,7 +2,7 @@ const TOTAL_ITEMS = 17;
 
 describe("Testing the Gmail Demo", () => {
   beforeEach(() => {
-    cy.visit("http://localhost:3000/gmail");
+    cy.visitHydrated("http://localhost:3000/gmail");
     cy.get("[role=treeitem]").as("item");
   });
 
