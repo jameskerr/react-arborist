@@ -1,5 +1,5 @@
 import { act, renderHook } from "@testing-library/react";
-import type { DragEndEvent, DragMoveEvent, DragStartEvent } from "@dnd-kit/core";
+import type { DragEndEvent, DragMoveEvent, DragOverEvent, DragStartEvent } from "@dnd-kit/core";
 import type { Store } from "redux";
 import type { NodeApi } from "../interfaces/node-api.js";
 import type { TreeApi } from "../interfaces/tree-api.js";
@@ -154,4 +154,55 @@ test("does not drop when the drag ends over nothing", () => {
   });
 
   expect(api.drop).not.toHaveBeenCalled();
+});
+
+test("onDragOver updates hover when over switches to a new row", () => {
+  const { api, handlers, over } = setup();
+  const nodeA = api.get("a")!;
+  const nodeB = {
+    id: "b",
+    level: 1,
+    isLeaf: false,
+    isInternal: true,
+    parent: nodeA.parent,
+    children: [],
+    prev: nodeA,
+    next: null,
+    rowIndex: 1,
+  } as unknown as NodeApi;
+  (nodeA as unknown as { next: NodeApi | null }).next = nodeB;
+  nodeA.parent!.children!.push(nodeB);
+  api.visibleNodes.push(nodeB);
+  const origGet = api.get;
+  api.get = (id: string) => (id === "b" ? nodeB : origGet(id));
+
+  const elementB = { getBoundingClientRect: () => ({ x: 0, y: 20, height: 20 }) };
+  const overB = {
+    id: "b",
+    data: { current: { elementRef: { current: elementB } } },
+  } as unknown as DragOverEvent["over"];
+
+  act(() => {
+    handlers.onDragStart(startEvent());
+    /* First move into the middle of row B: onDragMove still receives stale
+       over=a, then onDragOver arrives in the same tick with current over=b. */
+    document.dispatchEvent(new MouseEvent("pointermove", { clientX: 0, clientY: 30 }));
+    handlers.onDragMove(moveEvent(over, { x: 0, y: 30 }));
+    handlers.onDragOver({
+      over: overB,
+      activatorEvent: { clientX: 0, clientY: 0 },
+      delta: { x: 0, y: 30 },
+    } as unknown as DragOverEvent);
+  });
+
+  expect(api.hover).toHaveBeenNthCalledWith(
+    1,
+    { parentId: "p", index: 1 },
+    { type: "line", index: 1, level: 1 },
+  );
+  expect(api.hover).toHaveBeenNthCalledWith(
+    2,
+    { parentId: "b", index: null },
+    { type: "highlight", id: "b" },
+  );
 });

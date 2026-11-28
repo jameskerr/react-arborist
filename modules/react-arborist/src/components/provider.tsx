@@ -13,6 +13,7 @@ import {
   DragCancelEvent,
   DragEndEvent,
   DragMoveEvent,
+  DragOverEvent,
   DragStartEvent,
   MouseSensor,
   TouchSensor,
@@ -96,6 +97,7 @@ function StandaloneDndContext<T>({
   children,
   onDragStart,
   onDragMove,
+  onDragOver,
   onDragEnd,
   onDragCancel,
 }: {
@@ -104,6 +106,7 @@ function StandaloneDndContext<T>({
   children: ReactNode;
   onDragStart: (e: DragStartEvent) => void;
   onDragMove: (e: DragMoveEvent) => void;
+  onDragOver: (e: DragOverEvent) => void;
   onDragEnd: (e: DragEndEvent) => void;
   onDragCancel: (e: DragCancelEvent) => void;
 }) {
@@ -129,6 +132,7 @@ function StandaloneDndContext<T>({
       collisionDetection={treeCollisionDetection}
       onDragStart={onDragStart}
       onDragMove={onDragMove}
+      onDragOver={onDragOver}
       onDragEnd={onDragEnd}
       onDragCancel={onDragCancel}
     >
@@ -192,7 +196,10 @@ export function TreeProvider<T>({ treeProps, imperativeHandle, children }: Props
     }
   }, [api.props.searchTerm]);
 
-  const { onDragStart, onDragMove, onDragEnd, onDragCancel } = useDragHandlers(api, store.current);
+  const { onDragStart, onDragMove, onDragOver, onDragEnd, onDragCancel } = useDragHandlers(
+    api,
+    store.current,
+  );
 
   return (
     <TreeApiContext.Provider value={api}>
@@ -204,6 +211,7 @@ export function TreeProvider<T>({ treeProps, imperativeHandle, children }: Props
               treeProps={treeProps}
               onDragStart={onDragStart}
               onDragMove={onDragMove}
+              onDragOver={onDragOver}
               onDragEnd={onDragEnd}
               onDragCancel={onDragCancel}
             >

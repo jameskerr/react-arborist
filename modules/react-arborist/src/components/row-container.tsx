@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef } from "react";
 import { useDataUpdates, useNodesContext, useTreeApi } from "../context.js";
-import { canDragNode, DragHandleRef, useDragHook } from "../dnd/drag-hook.js";
-import type { DraggableAttributes } from "@dnd-kit/core";
+import { canDragNode, DragHandleRef, DragListeners, useDragHook } from "../dnd/drag-hook.js";
 import { useDropHook } from "../dnd/drop-hook.js";
 import { useDestinationUpdates } from "../hooks/use-destination-updates.js";
 import { useFreshNode } from "../hooks/use-fresh-node.js";
@@ -16,7 +15,8 @@ type RowViewProps<T> = {
   style: React.CSSProperties;
   node: NodeApi<T>;
   dragRef: DragHandleRef;
-  dragAttributes: DraggableAttributes;
+  dragListeners: DragListeners | undefined;
+  describedBy: string | undefined;
   innerRef: (element: HTMLElement | null) => void;
 };
 
@@ -24,15 +24,15 @@ type RowViewProps<T> = {
    and useDroppable: both read dnd-kit's InternalContext, whose value changes
    whenever the hovered row changes. Keeping them out here means that update
    re-renders this small component, not the (arbitrarily expensive) Row and Node
-   below (#385). RowView still subscribes to the node and destination state it
-   actually paints. */
+   below (#385). RowView still subscribes to the node, data, and destination
+   state it actually paints. */
 export const RowContainer = React.memo(function RowContainer<T>({ index, style }: Props) {
   useDataUpdates(); // Re-render when tree props or visability changes
   const _ = useNodesContext(); // So that useFreshNode sees node state changes
   const node = useFreshNode<T>(index);
 
   const el = useRef<HTMLElement | null>(null);
-  const { dragHandle, attributes: dragAttributes } = useDragHook<T>(node);
+  const { dragHandle, attributes: dragAttributes, listeners: dragListeners } = useDragHook<T>(node);
   const dropRef = useDropHook(el, node);
   const innerRef = useCallback(
     (n: HTMLElement | null) => {
@@ -53,18 +53,26 @@ export const RowContainer = React.memo(function RowContainer<T>({ index, style }
       style={style}
       node={node}
       dragRef={dragHandle}
-      dragAttributes={dragAttributes}
+      dragListeners={dragListeners}
+      describedBy={canDragNode(node) ? dragAttributes["aria-describedby"] : undefined}
       innerRef={innerRef}
     />
   );
 });
 
-function RowViewInner<T>({ style, node, dragRef, dragAttributes, innerRef }: RowViewProps<T>) {
+function RowViewInner<T>({
+  style,
+  node,
+  dragRef,
+  dragListeners,
+  describedBy,
+  innerRef,
+}: RowViewProps<T>) {
   /* When will the <Row> will re-render.
    *
    * The row component is memo'd so it will only render
    * when a new instance of the NodeApi class is passed
-   * to it.
+   * to it, or when tree/node/destination state changes.
    *
    * The TreeApi instance is stable. It does not
    * change when the internal state changes.
@@ -77,6 +85,7 @@ function RowViewInner<T>({ style, node, dragRef, dragAttributes, innerRef }: Row
    */
 
   useDataUpdates(); // Re-render when tree props or visability changes
+  useNodesContext(); // Keep derived node/tree state (e.g. isOnlySelection, tree.selectedIds) current
   const tree = useTreeApi<T>(); // Tree already has the fresh state
   useDestinationUpdates(node.id); // Re-render when this row becomes the drop target
 
@@ -104,10 +113,11 @@ function RowViewInner<T>({ style, node, dragRef, dragAttributes, innerRef }: Row
        only when the row can drag. role, tabIndex, aria-roledescription, and
        aria-disabled are left out: the row already has treeitem semantics, the
        tree owns focus, and a non-draggable row is still interactive. */
-    "aria-describedby": canDragNode(node) ? dragAttributes["aria-describedby"] : undefined,
+    "aria-describedby": describedBy,
     style: rowStyle,
     tabIndex: -1,
     className: tree.props.rowClassName,
+    ...dragListeners,
   };
 
   const Node = tree.renderNode;

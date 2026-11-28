@@ -15,7 +15,9 @@ export function useFreshNode<T>(index: number) {
        visibleNodes holds, so depending on `original` would clone on every
        render and defeat row memoisation. rowIndex is part of the key set
        because a folder opening above this row moves it without changing any
-       of the other values, and the clone derives prev/next from its index. */
+       of the other values, and the clone derives prev/next from its index.
+       original.parent keeps parent.children, parent.data, and nextSibling
+       current after tree rebuilds while staying stable across pointer moves. */
   }, [
     ...Object.values(original.state),
     original.id,
@@ -23,7 +25,7 @@ export function useFreshNode<T>(index: number) {
     original.data,
     original.level,
     original.isDraggable,
-    original.parent?.id ?? null,
+    original.parent,
     original.children,
     original.children?.length ?? -1,
   ]);

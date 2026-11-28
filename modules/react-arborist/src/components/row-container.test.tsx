@@ -169,3 +169,30 @@ test("useSimpleTree rename of a child refreshes the folder's node.children", () 
   });
   expect(screen.getByTestId("f").textContent).toBe("folder|renamed");
 });
+
+test("multi-select updates node.isOnlySelection on the previously selected row", async () => {
+  function OnlySelectionNode({ node, dragHandle }: NodeRendererProps<Datum>) {
+    return (
+      <div ref={dragHandle} data-testid={`only-${node.id}`}>
+        {node.isOnlySelection ? "only" : "not-only"}
+      </div>
+    );
+  }
+
+  const ref = createRef<TreeApi<Datum> | undefined>();
+  render(
+    <Tree<Datum> data={data} ref={ref} openByDefault>
+      {OnlySelectionNode}
+    </Tree>,
+  );
+
+  await act(async () => {
+    ref.current!.select("a");
+  });
+  expect(screen.getByTestId("only-a").textContent).toBe("only");
+
+  await act(async () => {
+    ref.current!.selectMulti("c");
+  });
+  expect(screen.getByTestId("only-a").textContent).toBe("not-only");
+});

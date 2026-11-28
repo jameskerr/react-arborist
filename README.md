@@ -370,6 +370,10 @@ interface TreeProps<T> {
      the tree (see "Handling Clicks on the Tree Container" below). */
   onClick?: MouseEventHandler;
   onContextMenu?: MouseEventHandler;
+
+  /* Drag and drop (@dnd-kit) */
+  sensors?: SensorDescriptor<SensorOptions>[];
+  accessibility?: DndContextProps["accessibility"];
 }
 ```
 

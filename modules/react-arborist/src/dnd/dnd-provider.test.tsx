@@ -4,11 +4,12 @@
  * sibling tree rendering.
  */
 
-import { createRef } from "react";
+import { createRef, useState } from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useSensor, useSensors } from "@dnd-kit/core";
 import type { Activators, SensorInstance, SensorOptions, SensorProps } from "@dnd-kit/core";
 import { treeCollisionDetection } from "../components/collision-detection.js";
+import { DefaultContainer } from "../components/default-container.js";
 import { Tree } from "../components/tree.js";
 import { TreeApi } from "../interfaces/tree-api.js";
 import { NodeRendererProps } from "../types/renderers.js";
@@ -637,5 +638,113 @@ describe("DndProvider / DndContext integration", () => {
 
       expect(collisions).toEqual([]);
     });
+  });
+
+  test("React stopPropagation on a nested button prevents starting a drag", async () => {
+    function RowWithStopButton({ node, dragHandle }: NodeRendererProps<Datum>) {
+      return (
+        <div ref={dragHandle}>
+          <span>{node.data.name}</span>
+          <button type="button" onMouseDown={(e) => e.stopPropagation()}>
+            Stop
+          </button>
+        </div>
+      );
+    }
+
+    render(
+      <Tree<Datum> data={data} rowHeight={24}>
+        {RowWithStopButton}
+      </Tree>,
+    );
+
+    const button = screen.getAllByText("Stop")[0];
+    fireEvent.mouseDown(button, { clientX: 10, clientY: 10, button: 0 });
+    await act(async () => {
+      fireEvent.mouseMove(document, { clientX: 10, clientY: 30 });
+    });
+
+    expect(screen.getAllByText("Root")).toHaveLength(1);
+
+    await act(async () => {
+      fireEvent.mouseUp(document, { clientX: 10, clientY: 30 });
+    });
+  });
+
+  test("late-mounted list registers the outer droppable immediately and clears listEl on unmount", async () => {
+    const handleMove = jest.fn();
+    const ref = createRef<TreeApi<Datum> | undefined>();
+    let setShowList!: (show: boolean) => void;
+
+    function LateContainer() {
+      const [show, setShow] = useState(false);
+      setShowList = setShow;
+      return show ? <DefaultContainer /> : <div data-testid="placeholder" />;
+    }
+
+    render(
+      <Tree<Datum>
+        ref={ref}
+        data={data}
+        rowHeight={24}
+        renderContainer={LateContainer}
+        onMove={handleMove}
+      >
+        {Node}
+      </Tree>,
+    );
+
+    expect(screen.getByTestId("placeholder")).not.toBeNull();
+    expect(ref.current!.listEl.current).toBeNull();
+
+    await act(async () => {
+      setShowList(true);
+    });
+
+    const listEl = ref.current!.listEl.current!;
+    expect(listEl).not.toBeNull();
+    listEl.getBoundingClientRect = () =>
+      ({
+        top: 0,
+        bottom: 200,
+        left: 0,
+        right: 300,
+        width: 300,
+        height: 200,
+        x: 0,
+        y: 0,
+      }) as DOMRect;
+
+    const rows = screen.getAllByRole("treeitem") as HTMLElement[];
+    rows.forEach((row, i) => {
+      row.getBoundingClientRect = () =>
+        ({
+          top: i * 24,
+          bottom: i * 24 + 24,
+          left: 0,
+          right: 300,
+          width: 300,
+          height: 24,
+          x: 0,
+          y: i * 24,
+        }) as DOMRect;
+    });
+
+    fireEvent.mouseDown(screen.getByText("Root"), { clientX: 10, clientY: 12, button: 0 });
+    await act(async () => {
+      fireEvent.mouseMove(document, { clientX: 10, clientY: 120 });
+    });
+    await act(async () => {
+      fireEvent.mouseUp(document, { clientX: 10, clientY: 120 });
+    });
+
+    expect(handleMove).toHaveBeenCalledWith(
+      expect.objectContaining({ dragIds: ["1"], parentId: null, index: 1 }),
+    );
+
+    await act(async () => {
+      setShowList(false);
+    });
+    expect(ref.current!.listEl.current).toBeNull();
   });
 });

@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useRef } from "react";
-import type { DragCancelEvent, DragEndEvent, DragMoveEvent, DragStartEvent } from "@dnd-kit/core";
+import type {
+  DragCancelEvent,
+  DragEndEvent,
+  DragMoveEvent,
+  DragOverEvent,
+  DragStartEvent,
+} from "@dnd-kit/core";
 import { getEventCoordinates } from "@dnd-kit/utilities";
 import type { Store } from "redux";
 import type { TreeApi } from "../interfaces/tree-api.js";
@@ -99,7 +105,7 @@ export function useDragHandlers<T>(api: TreeApi<T>, store: Store<RootState, Acti
   );
 
   /* Falls back to activator + delta only until a real pointer event arrives. */
-  const mouseFrom = useCallback((event: DragMoveEvent | DragEndEvent) => {
+  const mouseFrom = useCallback((event: DragMoveEvent | DragOverEvent | DragEndEvent) => {
     if (pointerRef.current) return pointerRef.current;
     if (!event.activatorEvent) return null;
     const start = getEventCoordinates(event.activatorEvent);
@@ -121,6 +127,16 @@ export function useDragHandlers<T>(api: TreeApi<T>, store: Store<RootState, Acti
 
   const onDragMove = useCallback(
     (event: DragMoveEvent) => {
+      updateHover(event.over, mouseFrom(event));
+    },
+    [mouseFrom, updateHover],
+  );
+
+  /* dnd-kit updates `over` inside onDragOver after onDragMove runs on the
+     frame a pointer crosses into a new row, so updateHover here as well to
+     keep the drop cursor aligned without lagging one event behind. */
+  const onDragOver = useCallback(
+    (event: DragOverEvent) => {
       updateHover(event.over, mouseFrom(event));
     },
     [mouseFrom, updateHover],
@@ -153,5 +169,5 @@ export function useDragHandlers<T>(api: TreeApi<T>, store: Store<RootState, Acti
     [api, store, stopTracking],
   );
 
-  return { onDragStart, onDragMove, onDragEnd, onDragCancel };
+  return { onDragStart, onDragMove, onDragOver, onDragEnd, onDragCancel };
 }
