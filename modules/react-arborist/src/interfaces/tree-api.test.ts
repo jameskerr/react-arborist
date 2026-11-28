@@ -556,6 +556,26 @@ describe("ids like toString aren't mistaken for nodes in the tree", () => {
     expect(api.indexOf("constructor")).toBeUndefined();
   });
 
+  test("filtering hides nodes with those ids when they don't match", () => {
+    const data = [{ id: "toString" }, { id: "constructor" }, { id: "apple" }];
+    const api = setupApi({
+      data,
+      searchTerm: "apple",
+      searchMatch: (node, term) => node.id.includes(term),
+    });
+    expect(api.visibleNodes.map((n) => n.id)).toEqual(["apple"]);
+  });
+
+  test("folders with those ids follow openByDefault", () => {
+    const data = [
+      { id: "toString", children: [{ id: "a" }] },
+      { id: "constructor", children: [{ id: "b" }] },
+    ];
+    const api = setupApi({ data, openByDefault: false });
+    expect(api.isOpen("toString")).toBe(false);
+    expect(api.visibleNodes.map((n) => n.id)).toEqual(["toString", "constructor"]);
+  });
+
   test("scrollTo does not scroll to them", async () => {
     const store = createStore(rootReducer);
     const list = { current: { scrollToItem: jest.fn() } as any };

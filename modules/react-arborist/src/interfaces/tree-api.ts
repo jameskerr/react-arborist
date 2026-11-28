@@ -269,8 +269,9 @@ export class TreeApi<T> {
 
   get(id: string | null): NodeApi<T> | null {
     if (!id) return null;
-    if (id in this.idToIndex) return this.visibleNodes[this.idToIndex[id]] || null;
-    else return null;
+    const index = utils.getOwn(this.idToIndex, id);
+    if (index === undefined) return null;
+    return this.visibleNodes[index] || null;
   }
 
   at(index: number): NodeApi<T> | null {
@@ -290,7 +291,8 @@ export class TreeApi<T> {
   indexOf(id: Identity | T) {
     const key = this.identifyNull(id);
     if (!key) return null;
-    return this.idToIndex[key];
+    // Keeps the public `number | null` type; a missing id still returns undefined, as before.
+    return utils.getOwn(this.idToIndex, key) as number;
   }
 
   /* Data Operations */
@@ -757,9 +759,9 @@ export class TreeApi<T> {
     const id = this.identify(identity);
     this.openParents(id);
     return utils
-      .waitFor(() => id in this.idToIndex)
+      .waitFor(() => utils.getOwn(this.idToIndex, id) !== undefined)
       .then(() => {
-        const index = this.idToIndex[id];
+        const index = utils.getOwn(this.idToIndex, id);
         if (index === undefined) return;
         this.list.current?.scrollToItem(index, align);
         /* react-window only scrolls vertically. A deeply nested node is
@@ -858,9 +860,9 @@ export class TreeApi<T> {
     if (id === ROOT_ID) return true;
     const def = this.props.openByDefault ?? true;
     if (this.isFiltered) {
-      return this.state.nodes.open.filtered[id] ?? true; // Filtered folders are always opened by default
+      return utils.getOwn(this.state.nodes.open.filtered, id) ?? true; // Filtered folders are always opened by default
     } else {
-      return this.state.nodes.open.unfiltered[id] ?? def;
+      return utils.getOwn(this.state.nodes.open.unfiltered, id) ?? def;
     }
   }
 

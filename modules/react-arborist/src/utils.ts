@@ -36,6 +36,11 @@ export const indexOf = (node: NodeApi<any>) => {
 
 export function noop() {}
 
+/* Ignores inherited keys, so an id like "toString" doesn't resolve to an Object.prototype method. */
+export function getOwn<V>(map: { [key: string]: V }, key: string): V | undefined {
+  return Object.prototype.hasOwnProperty.call(map, key) ? map[key] : undefined;
+}
+
 export function dfs(node: NodeApi<any>, id: string): NodeApi<any> | null {
   if (!node) return null;
   if (node.id === id) return node;
