@@ -37,6 +37,10 @@ npm install react-arborist react-dnd react-dnd-html5-backend
 yarn add react-arborist react-dnd react-dnd-html5-backend
 ```
 
+```bash
+pnpm add react-arborist react-dnd react-dnd-html5-backend
+```
+
 ## Examples
 
 Assume our data is this:
@@ -963,7 +967,7 @@ Returns true if the node with _id_ is internal and is under the dragged node.
 
 _tree_.**scrollTo**(_id_, _[align]_)
 
-Scroll to the node with _id_. If this node is not visible, this method will open all its parents. The align argument can be _"auto" | "smart" | "center" | "end" | "start"_.
+Scroll to the node with _id_. If this node is not visible, this method will open all its parents. The align argument can be _"auto" | "smart" | "center" | "end" | "start"_. Returns a promise. It resolves once the node is scrolled into view, when a newer _scrollTo_ call replaces this one, or after about a second if no node with _id_ appears. It rejects if scrolling itself throws.
 
 _tree_.**scrollToOffset**(_offset_)
 

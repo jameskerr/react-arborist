@@ -721,3 +721,71 @@ test("Space still toggles a folder after an unmatched type-to-find key", async (
 
   expect(ref.current!.get("f")?.isOpen).toBe(true);
 });
+
+test("Backspace calls onSelect with remaining selection after onDelete resolves", async () => {
+  const ref = createRef<TreeApi<Datum> | undefined>();
+  const onDelete = jest.fn().mockResolvedValue(undefined);
+  const onSelect = jest.fn();
+  render(
+    <Tree<Datum>
+      data={[
+        { id: "f", name: "folder", children: [{ id: "hidden", name: "hidden" }] },
+        { id: "a", name: "A" },
+        { id: "b", name: "B" },
+      ]}
+      openByDefault
+      ref={ref}
+      onDelete={onDelete}
+      onSelect={onSelect}
+    />,
+  );
+  const tree = screen.getByRole("tree");
+
+  await act(async () => {
+    ref.current!.select("hidden");
+    ref.current!.selectMulti("a");
+    ref.current!.close("f");
+  });
+  onSelect.mockClear();
+
+  await act(async () => {
+    fireEvent.keyDown(tree, { key: "Backspace" });
+  });
+
+  expect(onDelete).toHaveBeenCalledWith(expect.objectContaining({ ids: ["a"] }));
+  expect(Array.from(ref.current!.selectedIds)).toEqual(["hidden"]);
+  expect(onSelect).toHaveBeenCalledTimes(1);
+  expect(onSelect.mock.calls[0][0].map((n: { id: string }) => n.id)).toEqual(["hidden"]);
+});
+
+test("Backspace keeps selection intact when onDelete rejects", async () => {
+  const ref = createRef<TreeApi<Datum> | undefined>();
+  const onDelete = jest.fn().mockRejectedValue(new Error("cancelled"));
+  const onSelect = jest.fn();
+  render(
+    <Tree<Datum>
+      data={[
+        { id: "a", name: "A" },
+        { id: "b", name: "B" },
+      ]}
+      openByDefault
+      ref={ref}
+      onDelete={onDelete}
+      onSelect={onSelect}
+    />,
+  );
+  const tree = screen.getByRole("tree");
+
+  await act(async () => {
+    ref.current!.select("a");
+  });
+  onSelect.mockClear();
+
+  await act(async () => {
+    fireEvent.keyDown(tree, { key: "Backspace" });
+  });
+
+  expect(onDelete).toHaveBeenCalledWith(expect.objectContaining({ ids: ["a"] }));
+  expect(Array.from(ref.current!.selectedIds)).toEqual(["a"]);
+  expect(onSelect).not.toHaveBeenCalled();
+});

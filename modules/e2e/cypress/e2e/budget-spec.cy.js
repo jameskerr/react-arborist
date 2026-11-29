@@ -4,7 +4,7 @@
 
 describe("Budget Tree Demo", () => {
   beforeEach(() => {
-    cy.visit("http://localhost:3000/budget");
+    cy.visitHydrated("http://localhost:3000/budget");
     cy.get("[role=treeitem]").as("item");
   });
 
@@ -17,7 +17,7 @@ describe("Budget Tree Demo", () => {
 
   it("updates folder totals when an expense moves between folders", () => {
     // Dropping on the middle of a folder row moves the expense into it.
-    dragAndDrop(cy.get("@item").contains("Internet"), cy.get("@item").contains("Entertainment"));
+    cy.dragAndDrop(cy.get("@item").contains("Internet"), cy.get("@item").contains("Entertainment"));
 
     cy.contains("[role=treeitem]", "Entertainment").should("contain.text", "$60");
     cy.contains("[role=treeitem]", "Utilities").should("contain.text", "$135");
@@ -25,19 +25,3 @@ describe("Budget Tree Demo", () => {
     cy.get("[data-testid=grand-total]").should("have.text", "$3,175");
   });
 });
-
-function dragAndDrop(src, dst) {
-  const dataTransfer = new DataTransfer();
-  src.trigger("dragstart", { dataTransfer });
-  /* A real drag sends dragenter before dragover; without it react-dnd never
-     registers the row as a drop target. Send the pointer at the middle of the
-     target row so computeDrop takes its folder branch. */
-  dst.then(($dst) => {
-    const rect = $dst[0].getBoundingClientRect();
-    const pointer = { clientX: rect.x + rect.width / 2, clientY: rect.y + rect.height / 2 };
-    dst.trigger("dragenter", { dataTransfer, ...pointer });
-    dst.trigger("dragover", { dataTransfer, ...pointer });
-    dst.trigger("drop", { dataTransfer, ...pointer });
-  });
-  dst.trigger("dragend", { dataTransfer });
-}

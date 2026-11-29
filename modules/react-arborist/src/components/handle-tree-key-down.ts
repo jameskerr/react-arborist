@@ -1,7 +1,6 @@
 import type React from "react";
 import type { NodeApi } from "../interfaces/node-api.js";
 import type { TreeApi } from "../interfaces/tree-api.js";
-import { actions as selection } from "../state/selection-slice.js";
 import { focusNextElement, focusPrevElement } from "../utils.js";
 
 function isEditableTarget(target: EventTarget | null, currentTarget: EventTarget | null): boolean {
@@ -44,6 +43,18 @@ function nextFocusAfterDelete<T>(tree: TreeApi<T>, ids: string[]): NodeApi<T> | 
   return null;
 }
 
+function clearDeletedSelection<T>(tree: TreeApi<T>, deletedIds: string[]) {
+  const deleted = new Set(deletedIds);
+  const remaining = Array.from(tree.selectedIds).filter((id) => !deleted.has(id));
+  if (remaining.length === tree.selectedIds.size) return;
+  const { anchor, mostRecent } = tree.state.nodes.selection;
+  tree.setSelection({
+    ids: remaining,
+    anchor: anchor && !deleted.has(anchor) ? anchor : null,
+    mostRecent: mostRecent && !deleted.has(mostRecent) ? mostRecent : null,
+  });
+}
+
 function handleBackspace<T>(_e: React.KeyboardEvent<HTMLDivElement>, tree: TreeApi<T>) {
   if (!tree.props.onDelete) return;
   /* Delete visible selected rows rather than the focused row when the two
@@ -60,9 +71,14 @@ function handleBackspace<T>(_e: React.KeyboardEvent<HTMLDivElement>, tree: TreeA
   if (ids.length === 0) return;
 
   const nextFocus = nextFocusAfterDelete(tree, ids);
-  if (visibleSelected.length) tree.dispatch(selection.remove(ids));
   if (nextFocus) tree.focus(nextFocus, { scroll: false });
-  tree.delete(ids);
+  const pending = tree.delete(ids);
+  if (visibleSelected.length) {
+    pending.then(
+      () => clearDeletedSelection(tree, ids),
+      () => {},
+    );
+  }
 }
 
 function handleArrowDown<T>(e: React.KeyboardEvent<HTMLDivElement>, tree: TreeApi<T>) {
