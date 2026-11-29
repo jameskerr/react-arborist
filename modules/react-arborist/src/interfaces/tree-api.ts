@@ -754,7 +754,7 @@ export class TreeApi<T> {
   /* Scrolling */
 
   scrollTo(identity: Identity | T, align: Align = "smart") {
-    if (!identity) return;
+    if (!identity) return Promise.resolve();
     const token = ++this.scrollToken;
     return this.scrollWhenReady(this.identify(identity), align, () => token !== this.scrollToken);
   }

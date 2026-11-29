@@ -369,6 +369,16 @@ describe("scrollTo stops waiting for an id that never appears (#403)", () => {
   });
 });
 
+describe("scrollTo returns a promise even without an id", () => {
+  test.each([null, ""])("%p", async (id) => {
+    const store = createStore(rootReducer);
+    const list = { current: { scrollToItem: jest.fn() } as any };
+    const api = new TreeApi(store, { data: rowData }, list, { current: null });
+    await expect(api.scrollTo(id)).resolves.toBeUndefined();
+    expect(list.current.scrollToItem).not.toHaveBeenCalled();
+  });
+});
+
 describe("scrollTo surfaces errors thrown while scrolling", () => {
   function setup() {
     const store = createStore(rootReducer);
