@@ -17,7 +17,7 @@ describe("Drag Nodes Out Demo", () => {
   it("hands the dragged node's data to an external drop target", () => {
     // Drag from the node's text, which lives inside the element carrying the
     // drag handle, so react-dnd's source listener runs and builds the item.
-    dragAndDrop(cy.get("@item").contains("report.txt"), cy.get("[data-testid=drop-zone]"));
+    cy.dragAndDrop(cy.get("@item").contains("report.txt"), cy.get("[data-testid=drop-zone]"));
 
     // The zone read item.data.name off the drag item and listed it.
     cy.get("[data-testid=drop-zone]").should("contain.text", "report.txt");
@@ -26,7 +26,10 @@ describe("Drag Nodes Out Demo", () => {
   it("still reorders nodes within the tree", () => {
     // Internal drops keep working because the default "NODE" type is unchanged.
     cy.contains("[role=treeitem]", "installer.dmg").should("have.css", "top", "128px");
-    dragAndDrop(cy.get("@item").contains("installer.dmg"), cy.get("@item").contains("report.txt"));
+    cy.dragAndDrop(
+      cy.get("@item").contains("installer.dmg"),
+      cy.get("@item").contains("report.txt"),
+    );
     // installer.dmg moved up near report.txt, so its offset dropped below 128px.
     cy.get("@item").should("have.length", 5);
     cy.contains("[role=treeitem]", "installer.dmg").then(($el) => {
@@ -34,11 +37,3 @@ describe("Drag Nodes Out Demo", () => {
     });
   });
 });
-
-function dragAndDrop(src, dst) {
-  const dataTransfer = new DataTransfer();
-  src.trigger("dragstart", { dataTransfer });
-  dst.trigger("dragover", { dataTransfer });
-  dst.trigger("drop", { dataTransfer });
-  dst.trigger("dragend", { dataTransfer });
-}

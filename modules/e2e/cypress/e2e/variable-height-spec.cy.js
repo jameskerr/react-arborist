@@ -48,7 +48,7 @@ describe("Variable Row Height Demo", () => {
   it("recomputes offsets after a drag and drop", () => {
     cy.contains("[role=treeitem]", "installer.dmg").should("have.css", "top", "256px");
 
-    dragAndDrop(
+    cy.dragAndDrop(
       cy.contains("[role=treeitem]", "installer.dmg"),
       cy.contains("[role=treeitem]", "report.txt"),
     );
@@ -63,11 +63,3 @@ describe("Variable Row Height Demo", () => {
     });
   });
 });
-
-function dragAndDrop(src, dst) {
-  const dataTransfer = new DataTransfer();
-  src.trigger("dragstart", { dataTransfer });
-  dst.trigger("dragover", { dataTransfer });
-  dst.trigger("drop", { dataTransfer });
-  dst.trigger("dragend", { dataTransfer });
-}
