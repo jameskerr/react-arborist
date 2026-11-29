@@ -2,7 +2,7 @@ const TOTAL_ITEMS = 17;
 
 describe("Testing the Gmail Demo", () => {
   beforeEach(() => {
-    cy.visit("http://localhost:3000/gmail");
+    cy.visitHydrated("http://localhost:3000/gmail");
     cy.get("[role=treeitem]").as("item");
   });
 
@@ -110,26 +110,30 @@ describe("Testing the Gmail Demo", () => {
   });
 
   it("drags and drops in its list", () => {
-    dragAndDrop(
+    // A leaf row's center is where a drop flips from above it to below it, so
+    // aim at the row's bottom edge to drop below it.
+    cy.dragAndDrop(
       cy.get("@item").contains("Inbox").first(),
-      cy.get("@item").contains("Sent").first(),
+      cy.contains("[role=treeitem]", "Sent"),
+      "bottom",
     );
 
     cy.get("@item").contains("Inbox").click();
-    cy.focused().invoke("index").should("eq", 2);
+    cy.focused().invoke("index").should("eq", 3);
   });
 
   it("drags and drops into folder", () => {
-    dragAndDrop(
+    cy.dragAndDrop(
       cy.get("@item").contains("Starred").first(),
-      cy.get("@item").contains("Social").first(),
+      cy.contains("[role=treeitem]", "Social"),
+      "bottom",
     );
     cy.get("@item").contains("Starred").click();
-    cy.focused().invoke("index").should("eq", 11);
+    cy.focused().invoke("index").should("eq", 12);
   });
 
   it("prevents Inbox from Dragging into Categories", () => {
-    dragAndDrop(
+    cy.dragAndDrop(
       cy.get("@item").contains("Inbox").first(),
       cy.get("@item").contains("Social").first(),
     );
@@ -166,10 +170,3 @@ describe("Testing the Gmail Demo", () => {
       .should("have.length", TOTAL_ITEMS - 2);
   });
 });
-
-function dragAndDrop(src, dst) {
-  const dataTransfer = new DataTransfer();
-  src.trigger("dragstart", { dataTransfer });
-  dst.trigger("drop", { dataTransfer });
-  dst.trigger("dragend", { dataTransfer });
-}
