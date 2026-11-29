@@ -755,9 +755,20 @@ export class TreeApi<T> {
 
   scrollTo(identity: Identity | T, align: Align = "smart") {
     if (!identity) return;
-    const id = this.identify(identity);
     const token = ++this.scrollToken;
-    const superseded = () => token !== this.scrollToken;
+    return this.scrollWhenReady(this.identify(identity), align, () => token !== this.scrollToken);
+  }
+
+  /* For scrolls that are a side effect of focus, selection or editing. Nobody
+     awaits them, so a rejection would surface as an unhandled one. They also
+     leave the token alone, so a controlled selection update can't cancel a
+     pending scrollTo(). */
+  private scrollQuietly(identity: Identity | T, align: Align = "smart") {
+    if (!identity) return;
+    this.scrollWhenReady(this.identify(identity), align, () => false).catch(() => {});
+  }
+
+  private scrollWhenReady(id: string, align: Align, superseded: () => boolean) {
     this.openParents(id);
     return utils
       .waitFor(() => superseded() || id in this.idToIndex)
@@ -775,12 +786,6 @@ export class TreeApi<T> {
         // Only waitFor giving up is ignored; errors thrown while scrolling reject.
         () => {},
       );
-  }
-
-  /* For scrolls that are a side effect of focus, selection or editing: nobody
-     awaits them, so a rejection would surface as an unhandled one. */
-  private scrollQuietly(identity: Identity | T, align?: Align) {
-    this.scrollTo(identity, align)?.catch(() => {});
   }
 
   /**

@@ -413,6 +413,23 @@ describe("a newer scrollTo replaces an older one that is still waiting", () => {
     expect(list.current.scrollToItem).toHaveBeenCalledTimes(1);
     expect(list.current.scrollToItem).toHaveBeenCalledWith(1, "smart");
   });
+
+  test("a scroll started by select() does not replace it", async () => {
+    const store = createStore(rootReducer);
+    const list = { current: { scrollToItem: jest.fn() } as any };
+    const api = new TreeApi(store, { data: rowData }, list, { current: null });
+    const pending = api.scrollTo("late");
+    // What the controlled `selection` effect in provider.tsx does.
+    api.select("b", { focus: false });
+    api.update({ data: [...rowData, { id: "late" }] });
+    jest.runAllTimers();
+    await pending;
+    expect(jest.getTimerCount()).toBe(0);
+    expect(list.current.scrollToItem.mock.calls).toEqual([
+      [1, "smart"],
+      [3, "smart"],
+    ]);
+  });
 });
 
 describe("scrollToOffset / scrollOffset set and read the vertical position (#194)", () => {
