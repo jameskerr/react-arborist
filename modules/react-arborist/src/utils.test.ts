@@ -8,6 +8,7 @@ test("waitFor rejects after checking fn WAIT_FOR_TRIES times", async () => {
   const done = expect(waitFor(fn)).rejects.toBeUndefined();
   jest.runAllTimers();
   await done;
+  expect(jest.getTimerCount()).toBe(0);
   expect(fn).toHaveBeenCalledTimes(WAIT_FOR_TRIES);
 });
 
@@ -16,4 +17,5 @@ test("waitFor resolves when fn first returns true on the last try", async () => 
   const done = expect(waitFor(() => ++calls === WAIT_FOR_TRIES)).resolves.toBeUndefined();
   jest.runAllTimers();
   await done;
+  expect(jest.getTimerCount()).toBe(0);
 });

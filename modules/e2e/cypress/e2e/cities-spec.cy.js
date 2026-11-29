@@ -1,6 +1,6 @@
 describe("Testing the Cities Demo", () => {
   beforeEach(() => {
-    cy.visit("http://localhost:3000/cities");
+    cy.visitHydrated("http://localhost:3000/cities");
   });
 
   it("Does not steel the selection when the selection prop changes", () => {
