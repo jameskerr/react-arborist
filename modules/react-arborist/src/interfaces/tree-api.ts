@@ -43,6 +43,7 @@ export class TreeApi<T> {
    * the last hover of a frame wins, whichever row produced it. */
   private pendingHover: { drop: DropResult | null; cursor: Cursor | null } | null = null;
   private hoverThrottle = createAnimationFrameThrottle();
+  private scrollToken = 0;
 
   constructor(
     public store: Store<RootState, Actions>,
@@ -348,7 +349,7 @@ export class TreeApi<T> {
   edit(node: string | IdObj | T): Promise<EditResult> {
     const id = this.identify(node);
     this.resolveEdit({ cancelled: true });
-    this.scrollTo(id);
+    this.scrollQuietly(id);
     this.dispatch(edit(id));
     this.redrawList(this.get(id)?.rowIndex ?? 0);
     return new Promise((resolve) => {
@@ -413,7 +414,7 @@ export class TreeApi<T> {
       this.select(node);
     } else {
       this.dispatch(focus(this.identify(node)));
-      if (opts.scroll !== false) this.scrollTo(node);
+      if (opts.scroll !== false) this.scrollQuietly(node);
       if (this.focusedNode) safeRun(this.props.onFocus, this.focusedNode);
     }
   }
@@ -456,7 +457,7 @@ export class TreeApi<T> {
         mostRecent: id,
       });
     }
-    this.scrollTo(id, opts.align);
+    this.scrollQuietly(id, opts.align);
     if (this.focusedNode && changeFocus) {
       safeRun(this.props.onFocus, this.focusedNode);
     }
@@ -479,7 +480,7 @@ export class TreeApi<T> {
       this.dispatch(selection.anchor(node.id));
       this.dispatch(selection.mostRecent(node.id));
     }
-    this.scrollTo(node, opts.align);
+    this.scrollQuietly(node, opts.align);
     if (this.focusedNode && changeFocus) {
       safeRun(this.props.onFocus, this.focusedNode);
     }
@@ -499,7 +500,7 @@ export class TreeApi<T> {
       this.dispatch(selection.add(selectableNodes.map((n) => n.id)));
       this.dispatch(selection.mostRecent(id));
     }
-    this.scrollTo(id);
+    this.scrollQuietly(id);
     if (this.focusedNode) safeRun(this.props.onFocus, this.focusedNode);
     safeRun(this.props.onSelect, this.selectedNodes);
   }
@@ -741,7 +742,7 @@ export class TreeApi<T> {
         }
       }
       this.redrawList();
-      this.scrollTo(this.focusedNode);
+      this.scrollQuietly(this.focusedNode);
     }
   }
 
@@ -762,23 +763,38 @@ export class TreeApi<T> {
   /* Scrolling */
 
   scrollTo(identity: Identity | T, align: Align = "smart") {
+    if (!identity) return Promise.resolve();
+    const token = ++this.scrollToken;
+    return this.scrollWhenReady(this.identify(identity), align, () => token !== this.scrollToken);
+  }
+
+  /* For scrolls that are a side effect of focus, selection or editing. Nobody
+     awaits them, so a rejection would surface as an unhandled one. They also
+     leave the token alone, so a controlled selection update can't cancel a
+     pending scrollTo(). */
+  private scrollQuietly(identity: Identity | T, align: Align = "smart") {
     if (!identity) return;
-    const id = this.identify(identity);
+    this.scrollWhenReady(this.identify(identity), align, () => false).catch(() => {});
+  }
+
+  private scrollWhenReady(id: string, align: Align, superseded: () => boolean) {
     this.openParents(id);
     return utils
-      .waitFor(() => id in this.idToIndex)
-      .then(() => {
-        const index = this.idToIndex[id];
-        if (index === undefined) return;
-        this.list.current?.scrollToItem(index, align);
-        /* react-window only scrolls vertically. A deeply nested node is
-           indented by level * indent and can sit past the right edge when rows
-           overflow horizontally, so bring it into view ourselves (#220). */
-        this.scrollToNodeHorizontally(this.get(id));
-      })
-      .catch(() => {
-        // Id: ${id} never appeared in the list.
-      });
+      .waitFor(() => superseded() || id in this.idToIndex)
+      .then(
+        () => {
+          if (superseded()) return;
+          const index = this.idToIndex[id];
+          if (index === undefined) return;
+          this.list.current?.scrollToItem(index, align);
+          /* react-window only scrolls vertically. A deeply nested node is
+             indented by level * indent and can sit past the right edge when rows
+             overflow horizontally, so bring it into view ourselves (#220). */
+          this.scrollToNodeHorizontally(this.get(id));
+        },
+        // Only waitFor giving up is ignored; errors thrown while scrolling reject.
+        () => {},
+      );
   }
 
   /**
