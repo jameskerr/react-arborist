@@ -1,6 +1,7 @@
 import {
   ReactNode,
   useEffect,
+  useId,
   useImperativeHandle,
   useMemo,
   useRef,
@@ -119,6 +120,7 @@ function StandaloneDndContext<T>({
     useSensor(TouchSensor, TOUCH_SENSOR_OPTIONS),
   );
 
+  const dndId = useId();
   const sensors = treeProps.sensors ?? defaultSensors;
   const accessibility = useMemo(
     () => treeProps.accessibility ?? defaultAccessibility(tree),
@@ -127,6 +129,7 @@ function StandaloneDndContext<T>({
 
   return (
     <DndKitContext
+      id={dndId}
       sensors={sensors}
       accessibility={accessibility}
       collisionDetection={treeCollisionDetection}

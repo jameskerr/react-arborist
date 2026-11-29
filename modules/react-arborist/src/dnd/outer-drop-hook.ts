@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef } from "react";
 import { useDroppable } from "@dnd-kit/core";
 import { useTreeApi } from "../context.js";
 
@@ -21,14 +21,36 @@ export function useOuterDrop() {
     },
   });
 
-  /* Passed down to the list's outerRef so the droppable registers immediately
-     on mount (including late-mounted custom containers and Fixed/Variable swaps)
-     and clears when the list unmounts. */
-  return useCallback(
+  const callbackUsedRef = useRef(false);
+  const registeredRef = useRef<HTMLElement | null>(null);
+
+  const register = useCallback(
     (element: HTMLDivElement | null) => {
-      tree.listEl.current = element;
+      if (element === registeredRef.current) return;
+      registeredRef.current = element;
       setNodeRef(element);
     },
-    [tree, setNodeRef],
+    [setNodeRef],
   );
+
+  /* Passed down to DefaultContainer's List via OuterDropRefContext so the
+     droppable registers immediately on mount (including late-mounted
+     containers and Fixed/Variable list swaps) and clears on unmount. */
+  const callbackRef = useCallback(
+    (element: HTMLDivElement | null) => {
+      callbackUsedRef.current = true;
+      tree.listEl.current = element;
+      register(element);
+    },
+    [tree, register],
+  );
+
+  /* Fallback for custom renderContainer implementations that attach
+     tree.listEl directly instead of rendering DefaultContainer. */
+  useEffect(() => {
+    if (callbackUsedRef.current) return;
+    register(tree.listEl.current);
+  });
+
+  return callbackRef;
 }

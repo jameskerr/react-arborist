@@ -80,7 +80,9 @@ export interface TreeProps<T> {
 
   onClick?: MouseEventHandler;
   onContextMenu?: MouseEventHandler;
-  /** Custom sensors for @dnd-kit DndContext. Defaults to MouseSensor and a delayed TouchSensor. */
+  /** Pointer-based sensors for @dnd-kit DndContext (e.g. MouseSensor, TouchSensor, PointerSensor).
+   * Non-pointer sensors such as KeyboardSensor are not supported because hover targeting and collision
+   * detection measure live pointer coordinates. Defaults to MouseSensor and a delayed TouchSensor. */
   sensors?: SensorDescriptor<SensorOptions>[];
   /** Custom @dnd-kit screen-reader instructions and announcements. Defaults to pointer-only instructions and node names. */
   accessibility?: DndContextProps["accessibility"];

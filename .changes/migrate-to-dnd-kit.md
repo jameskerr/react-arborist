@@ -3,13 +3,17 @@ type: breaking
 ---
 Drag and drop now runs on `@dnd-kit/core` 6.x as a peer dependency instead of `react-dnd`
 and `react-dnd-html5-backend`. The global HTML5 backend singleton conflict is gone (#319),
-and each `<Tree>` owns its own `<DndContext>`. Row renderers that use `ref={dragHandle}` keep working unchanged, `XYCoord` is defined locally, and a new
-`sensors` prop customizes the default sensor activation constraints. DnD is now pointer-only:
+and each `<Tree>` owns its own `<DndContext>`. Node renderers that use `ref={dragHandle}` keep
+working unchanged; custom `renderRow` components receive drag-activation listeners in `attrs`
+and must spread `{...attrs}` in full (composing rather than overwriting `attrs.onMouseDown`,
+`attrs.onTouchStart`, `attrs.onPointerDown`, or custom sensor handlers). `XYCoord` is defined
+locally, and a new `sensors` prop customizes the default pointer sensors. DnD is pointer-only:
 the default sensors no longer include `@dnd-kit`'s `KeyboardSensor`, which would otherwise start
-a drag on Space or Enter and swallow the tree's own keyboard commands. Mouse drags start after a
-short move, touch drags start on a press and hold so a swipe still scrolls the list. Screen-reader
-instructions are pointer-only and announcements use node names; the new `accessibility` prop
-overrides them.
+a drag on Space or Enter and swallow the tree's own keyboard commands, and non-pointer sensors
+(including `KeyboardSensor`) are not supported because drop targeting relies on live pointer
+coordinates. Mouse drags start after a short move, touch drags start on a press and hold so a
+swipe still scrolls the list. Screen-reader instructions are pointer-only and announcements use
+node names; the new `accessibility` prop overrides them.
 
 This drops capabilities that depended on `react-dnd` and native HTML5 drag and drop:
 

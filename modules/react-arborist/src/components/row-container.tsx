@@ -32,12 +32,20 @@ export const RowContainer = React.memo(function RowContainer<T>({ index, style }
   const node = useFreshNode<T>(index);
 
   const el = useRef<HTMLElement | null>(null);
+  const shouldFocusRef = useRef(false);
+  shouldFocusRef.current = !node.isEditing && node.isFocused;
   const { dragHandle, attributes: dragAttributes, listeners: dragListeners } = useDragHook<T>(node);
   const dropRef = useDropHook(el, node);
   const innerRef = useCallback(
     (n: HTMLElement | null) => {
+      const replaced = n !== null && n !== el.current;
       el.current = n;
       dropRef(n);
+      /* Re-focus when a custom renderRow replaces a focused row's DOM element
+         without toggling node.isFocused or node.isEditing. */
+      if (replaced && shouldFocusRef.current) {
+        n.focus({ preventScroll: true });
+      }
     },
     [dropRef],
   );

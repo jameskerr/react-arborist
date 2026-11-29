@@ -10,7 +10,9 @@ import { useSensor, useSensors } from "@dnd-kit/core";
 import type { Activators, SensorInstance, SensorOptions, SensorProps } from "@dnd-kit/core";
 import { treeCollisionDetection } from "../components/collision-detection.js";
 import { DefaultContainer } from "../components/default-container.js";
+import { RowContainer } from "../components/row-container.js";
 import { Tree } from "../components/tree.js";
+import { useTreeApi } from "../context.js";
 import { TreeApi } from "../interfaces/tree-api.js";
 import { NodeRendererProps } from "../types/renderers.js";
 import { OUTER_DROP_ID } from "./outer-drop-hook.js";
@@ -746,5 +748,108 @@ describe("DndProvider / DndContext integration", () => {
       setShowList(false);
     });
     expect(ref.current!.listEl.current).toBeNull();
+  });
+
+  test("assigns deterministic per-tree aria-describedby ids via useId rather than a global counter", () => {
+    render(
+      <>
+        <Tree<Datum> data={data} rowHeight={24}>
+          {Node}
+        </Tree>
+        <Tree<Datum> data={[{ id: "3", name: "Second Tree Node" }]} rowHeight={24}>
+          {Node}
+        </Tree>
+      </>,
+    );
+
+    const id1 = screen
+      .getByText("Root")
+      .closest("[role=treeitem]")!
+      .getAttribute("aria-describedby");
+    const id2 = screen
+      .getByText("Second Tree Node")
+      .closest("[role=treeitem]")!
+      .getAttribute("aria-describedby");
+
+    expect(id1).toBeTruthy();
+    expect(id2).toBeTruthy();
+    expect(id1).not.toBe(id2);
+    expect(id1).not.toMatch(/^DndDescribedBy-\d+$/);
+    expect(id2).not.toMatch(/^DndDescribedBy-\d+$/);
+    expect(document.getElementById(id1!)).not.toBeNull();
+    expect(document.getElementById(id2!)).not.toBeNull();
+  });
+
+  test("custom renderContainer using tree.listEl registers the outer droppable", async () => {
+    const handleMove = jest.fn();
+    const ref = createRef<TreeApi<Datum> | undefined>();
+
+    function CustomContainer() {
+      const tree = useTreeApi<Datum>();
+      return (
+        <div role="tree" ref={tree.listEl}>
+          {tree.visibleNodes.map((n, index) => (
+            <RowContainer
+              key={n.id}
+              index={index}
+              style={{ position: "absolute", top: index * 24, height: 24 }}
+            />
+          ))}
+        </div>
+      );
+    }
+
+    render(
+      <Tree<Datum>
+        ref={ref}
+        data={data}
+        rowHeight={24}
+        renderContainer={CustomContainer}
+        onMove={handleMove}
+      >
+        {Node}
+      </Tree>,
+    );
+
+    const listEl = ref.current!.listEl.current!;
+    expect(listEl).not.toBeNull();
+    listEl.getBoundingClientRect = () =>
+      ({
+        top: 0,
+        bottom: 200,
+        left: 0,
+        right: 300,
+        width: 300,
+        height: 200,
+        x: 0,
+        y: 0,
+      }) as DOMRect;
+
+    const rows = screen.getAllByRole("treeitem") as HTMLElement[];
+    rows.forEach((row, i) => {
+      row.getBoundingClientRect = () =>
+        ({
+          top: i * 24,
+          bottom: i * 24 + 24,
+          left: 0,
+          right: 300,
+          width: 300,
+          height: 24,
+          x: 0,
+          y: i * 24,
+        }) as DOMRect;
+    });
+
+    fireEvent.mouseDown(screen.getByText("Root"), { clientX: 10, clientY: 12, button: 0 });
+    await act(async () => {
+      fireEvent.mouseMove(document, { clientX: 10, clientY: 120 });
+    });
+    await act(async () => {
+      fireEvent.mouseUp(document, { clientX: 10, clientY: 120 });
+    });
+
+    expect(handleMove).toHaveBeenCalledWith(
+      expect.objectContaining({ dragIds: ["1"], parentId: null, index: 1 }),
+    );
   });
 });

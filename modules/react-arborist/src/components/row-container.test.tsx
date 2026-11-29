@@ -4,7 +4,7 @@ import { Tree } from "./tree.js";
 import { useSimpleTree } from "../hooks/use-simple-tree.js";
 import { TreeApi } from "../interfaces/tree-api.js";
 import { actions as dnd } from "../state/dnd-slice.js";
-import { NodeRendererProps } from "../types/renderers.js";
+import { NodeRendererProps, RowRendererProps } from "../types/renderers.js";
 
 type Datum = { id: string; name: string; children?: Datum[] };
 
@@ -195,4 +195,53 @@ test("multi-select updates node.isOnlySelection on the previously selected row",
     ref.current!.selectMulti("c");
   });
   expect(screen.getByTestId("only-a").textContent).toBe("not-only");
+});
+
+test("preserves focus when a custom renderRow replaces the focused row element", async () => {
+  function SwappingRow({ node, innerRef, attrs, children }: RowRendererProps<Datum>) {
+    if (node.data.name === "swapped") {
+      return (
+        <section ref={innerRef} {...attrs}>
+          {children}
+        </section>
+      );
+    }
+    return (
+      <div ref={innerRef} {...attrs}>
+        {children}
+      </div>
+    );
+  }
+
+  function FocusNode({ node, dragHandle }: NodeRendererProps<Datum>) {
+    return <div ref={dragHandle}>{node.data.name}</div>;
+  }
+
+  const ref = createRef<TreeApi<Datum> | undefined>();
+  const { rerender } = render(
+    <Tree<Datum> data={data} ref={ref} renderRow={SwappingRow} openByDefault>
+      {FocusNode}
+    </Tree>,
+  );
+
+  await act(async () => {
+    ref.current!.focus("a", { scroll: false });
+  });
+  expect(document.activeElement?.tagName).toBe("DIV");
+  expect(document.activeElement?.textContent).toBe("a");
+
+  await act(async () => {
+    rerender(
+      <Tree<Datum>
+        data={[{ ...data[0], name: "swapped" }, ...data.slice(1)]}
+        ref={ref}
+        renderRow={SwappingRow}
+        openByDefault
+      >
+        {FocusNode}
+      </Tree>,
+    );
+  });
+  expect(document.activeElement?.tagName).toBe("SECTION");
+  expect(document.activeElement?.textContent).toBe("swapped");
 });

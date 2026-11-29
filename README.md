@@ -407,18 +407,18 @@ react-arborist uses `@dnd-kit` for drag and drop:
 
 - **Peer dependency**: `@dnd-kit/core` (^6.3.1) is a peer dependency alongside `react` and `react-dom`.
 - **Mouse & touch support**: Mouse drags start after a short move. Touch drags start on a press and hold, so swiping a row still scrolls the list; the drag handle gets `touch-action: manipulation` for that.
-- **Sensors prop**: Pass custom sensors via the `sensors` prop (`useSensors(...)`) to customize activation constraints (e.g. distance or delay thresholds). The prop is typed with `@dnd-kit/core`'s own types, so the public API tracks the 6.x line; a future major may change that type.
+- **Sensors prop**: Pass custom pointer-based sensors via the `sensors` prop (`useSensors(...)`, e.g. `MouseSensor`, `TouchSensor`, `PointerSensor`, or custom pointer/mouse/touch sensors) to customize activation constraints (such as distance or delay thresholds). Non-pointer sensors like `@dnd-kit`'s `KeyboardSensor` are not supported because hover targeting and collision detection measure live pointer coordinates. The prop is typed with `@dnd-kit/core`'s `SensorDescriptor<SensorOptions>[]` (which `useSensors()` returns, erasing sensor-specific generics), so the public API tracks the 6.x line and a future major may change that type.
 - **Screen readers**: Instructions are pointer-only (no Space-bar prompt), and announcements use each node's `data.name`, falling back to its id. Pass an `accessibility` prop to replace the instructions or announcements, or to suppress them.
 
 ### Drag context
 
 Each `<Tree>` creates and owns its own `<DndContext>`. Coordinating several trees (or a tree plus your own droppables) inside a shared `<DndContext>` is not supported in v5; see [#396](https://github.com/jameskerr/react-arborist/issues/396).
 
-Drag and drop is pointer-only. The default sensors deliberately exclude `@dnd-kit`'s `KeyboardSensor`, since it starts a drag on Space or Enter, which the tree uses to select, toggle, and rename.
+Drag and drop is pointer-only. The default sensors deliberately exclude `@dnd-kit`'s `KeyboardSensor`, since it starts a drag on Space or Enter, which the tree uses to select, toggle, and rename; passing `KeyboardSensor` or other non-pointer sensors via `sensors` is not supported because drop targeting requires live pointer coordinates (`useSensors()` erases sensor types, so TypeScript does not flag `KeyboardSensor` at compile time).
 
 ### Custom sensors
 
-Configure sensors on the tree using `@dnd-kit/core`:
+Configure pointer-based sensors (`MouseSensor`, `TouchSensor`, `PointerSensor`, or custom pointer/mouse/touch sensors) on the tree using `@dnd-kit/core`:
 
 ```tsx
 import { useSensor, useSensors, MouseSensor, TouchSensor } from "@dnd-kit/core";
@@ -489,7 +489,9 @@ npm install react-arborist react-dnd react-dnd-html5-backend
 npm install react-arborist @dnd-kit/core
 ```
 
-`dndBackend`, `dndManager`, and `dndRootElement` are removed in v5; TypeScript flags existing uses. For custom sensors, pass the `sensors` prop instead.
+`dndBackend`, `dndManager`, and `dndRootElement` are removed in v5; TypeScript flags existing uses. For custom pointer sensors, pass the `sensors` prop instead (non-pointer sensors like `KeyboardSensor` are not supported).
+
+Custom `renderRow` components receive drag-activation event listeners on `attrs`: spread `{...attrs}` in full onto the row element and compose (rather than replace) `attrs.onMouseDown`, `attrs.onTouchStart`, `attrs.onPointerDown`, or any custom sensor activator handler. Node renderers that only attach `ref={dragHandle}` keep working unchanged when using the default row renderer or a custom `renderRow` that spreads `attrs`.
 
 Drag previews are positioned by `@dnd-kit`'s `<DragOverlay>`, so `DragPreviewProps` no longer carries `offset` or `mouse` (neither prop is passed). A custom `renderDragPreview` that positioned itself with `offset` should stop. `id` and `dragIds` are unchanged; `isDragging` is still passed, but the preview now mounts only while a drag is active and always receives `true` (so a preview that previously animated out on `isDragging === false` will not get that render).
 
@@ -503,7 +505,7 @@ Coordinating several trees in a shared `<DndContext>` is tracked in [#396](https
 
 ## Row Component Props
 
-The _\<RowRenderer\>_ is responsible for attaching the drop ref, the row style (top, height) and the aria-attributes. The default should work fine for most use cases, but it can be replaced by your own component if you need. See the _renderRow_ prop in the _\<Tree\>_ component.
+The _\<RowRenderer\>_ is responsible for attaching `innerRef`, spreading `attrs` (row style, `role="treeitem"`, aria-attributes, and drag-activation event listeners), and rendering `children`. Always spread `{...attrs}` in full onto the row element; if you add your own `onMouseDown`, `onTouchStart`, `onPointerDown`, or custom sensor activator handler, call the matching handler from `attrs` as well so drag activation still fires. The default should work fine for most use cases, but it can be replaced by your own component if you need. See the _renderRow_ prop in the _\<Tree\>_ component.
 
 ```ts
 type RowRendererProps<T> = {
