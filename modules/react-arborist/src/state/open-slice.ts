@@ -4,9 +4,12 @@ import { ActionTypes } from "../types/utils.js";
 export type OpenMap = { [id: string]: boolean };
 export type OpenSlice = { unfiltered: OpenMap; filtered: OpenMap };
 
+// No prototype, so ids like "toString" and "__proto__" are ordinary keys.
+const openMap = (...entries: OpenMap[]): OpenMap => Object.assign(Object.create(null), ...entries);
+
 export const initialOpenState = (unfiltered: OpenMap = {}): OpenSlice => ({
-  filtered: {},
-  unfiltered,
+  filtered: openMap(),
+  unfiltered: openMap(unfiltered),
 });
 
 /* Actions */
@@ -27,16 +30,16 @@ export const actions = {
 
 /* Reducer */
 
-function openMapReducer(state: OpenMap = {}, action: ActionTypes<typeof actions>) {
+function openMapReducer(state: OpenMap = openMap(), action: ActionTypes<typeof actions>) {
   if (action.type === "VISIBILITY_OPEN") {
-    return { ...state, [action.id]: true };
+    return openMap(state, { [action.id]: true });
   } else if (action.type === "VISIBILITY_CLOSE") {
-    return { ...state, [action.id]: false };
+    return openMap(state, { [action.id]: false });
   } else if (action.type === "VISIBILITY_TOGGLE") {
     const prev = state[action.id];
-    return { ...state, [action.id]: !prev };
+    return openMap(state, { [action.id]: !prev });
   } else if (action.type === "VISIBILITY_CLEAR") {
-    return {};
+    return openMap();
   } else {
     return state;
   }

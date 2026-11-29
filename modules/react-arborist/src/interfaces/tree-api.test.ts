@@ -685,4 +685,25 @@ describe("ids like toString aren't mistaken for nodes in the tree", () => {
     await Promise.resolve();
     expect(list.current.scrollToItem).not.toHaveBeenCalled();
   });
+
+  test("a node with id __proto__ can be found, scrolled to and selected", async () => {
+    const store = createStore(rootReducer);
+    const list = { current: { scrollToItem: jest.fn() } as any };
+    const data = [{ id: "a" }, { id: "__proto__" }];
+    const api = new TreeApi(store, { data }, list, { current: null });
+    expect(api.get("__proto__")?.id).toBe("__proto__");
+    expect(api.indexOf("__proto__")).toBe(1);
+    await api.scrollTo("__proto__");
+    expect(list.current.scrollToItem).toHaveBeenCalledWith(1, "smart");
+    api.selectAll();
+    expect(api.isSelected("__proto__")).toBe(true);
+  });
+
+  test("openState has no inherited keys", () => {
+    const api = setupApi({ data: [{ id: "a", children: [] }], openByDefault: false });
+    expect(api.openState["constructor"]).toBeUndefined();
+    api.open("a");
+    expect(api.openState["a"]).toBe(true);
+    expect(api.openState["constructor"]).toBeUndefined();
+  });
 });

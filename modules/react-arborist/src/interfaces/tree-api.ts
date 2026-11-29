@@ -264,13 +264,13 @@ export class TreeApi<T> {
 
   get nextNode() {
     const index = this.indexOf(this.focusedNode);
-    if (index === null) return null;
+    if (index == null) return null;
     else return this.at(index + 1);
   }
 
   get prevNode() {
     const index = this.indexOf(this.focusedNode);
-    if (index === null) return null;
+    if (index == null) return null;
     else return this.at(index - 1);
   }
 
@@ -289,17 +289,16 @@ export class TreeApi<T> {
     if (startId === null || endId === null) return [];
     const index1 = this.indexOf(startId) ?? 0;
     const index2 = this.indexOf(endId);
-    if (index2 === null) return [];
+    if (index2 == null) return [];
     const start = Math.min(index1, index2);
     const end = Math.max(index1, index2);
     return this.visibleNodes.slice(start, end + 1);
   }
 
-  indexOf(id: Identity | T) {
+  indexOf(id: Identity | T): number | null | undefined {
     const key = this.identifyNull(id);
     if (!key) return null;
-    // Keeps the public `number | null` type; a missing id still returns undefined, as before.
-    return utils.getOwn(this.idToIndex, key) as number;
+    return utils.getOwn(this.idToIndex, key);
   }
 
   /* Data Operations */
