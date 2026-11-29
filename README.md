@@ -422,19 +422,23 @@ Drag and drop is pointer-only. The default sensors deliberately exclude `@dnd-ki
 
 ### Custom sensors
 
-Configure pointer-based sensors (`MouseSensor`, `TouchSensor`, `PointerSensor`, or custom pointer/mouse/touch sensors) on the tree using `@dnd-kit/core`:
+Configure pointer-based sensors (`MouseSensor`, `TouchSensor`, `PointerSensor`, or custom pointer/mouse/touch sensors) on the tree using `@dnd-kit/core`. Keep sensor options and descriptors referentially stable across renders (for example, hoist options constants outside the component or memoize `sensors`) to avoid unnecessary re-renders:
 
 ```tsx
 import { useSensor, useSensors, MouseSensor, TouchSensor } from "@dnd-kit/core";
 
+const MOUSE_SENSOR_OPTIONS = {
+  activationConstraint: { distance: 5 },
+};
+
+const TOUCH_SENSOR_OPTIONS = {
+  activationConstraint: { delay: 250, tolerance: 5 },
+};
+
 function MyTree() {
   const sensors = useSensors(
-    useSensor(MouseSensor, {
-      activationConstraint: { distance: 5 },
-    }),
-    useSensor(TouchSensor, {
-      activationConstraint: { delay: 250, tolerance: 5 },
-    }),
+    useSensor(MouseSensor, MOUSE_SENSOR_OPTIONS),
+    useSensor(TouchSensor, TOUCH_SENSOR_OPTIONS),
   );
 
   return <Tree data={data} sensors={sensors}>{Node}</Tree>;

@@ -4,7 +4,7 @@ import { DragPreviewProps } from "../types/renderers.js";
 
 export function DefaultDragPreview({ id, dragIds }: DragPreviewProps) {
   return (
-    <div className="row preview" style={{ pointerEvents: "none" }}>
+    <div className="row preview" style={{ pointerEvents: "none", position: "relative" }}>
       <PreviewNode id={id} dragIds={dragIds} />
       <Count count={dragIds.length} />
     </div>
@@ -20,7 +20,7 @@ function Count(props: { count: number }) {
         style={{
           position: "absolute",
           top: 4,
-          right: 4,
+          left: 4,
         }}
       >
         {count}

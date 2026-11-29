@@ -112,26 +112,22 @@ describe("Testing the Gmail Demo", () => {
   });
 
   it("drags and drops in its list", () => {
-    // A leaf row's center is where a drop flips from above it to below it, so
-    // aim at the row's bottom edge to drop below it.
-    cy.dragAndDrop(
+    dragAndDrop(
       cy.get("@item").contains("Inbox").first(),
-      cy.contains("[role=treeitem]", "Sent"),
-      "bottom",
+      cy.get("@item").contains("Sent").first(),
     );
 
     cy.get("@item").contains("Inbox").click();
-    cy.focused().invoke("index").should("eq", 3);
+    cy.focused().invoke("index").should("eq", 2);
   });
 
   it("drags and drops into folder", () => {
-    cy.dragAndDrop(
+    dragAndDrop(
       cy.get("@item").contains("Starred").first(),
-      cy.contains("[role=treeitem]", "Social"),
-      "bottom",
+      cy.get("@item").contains("Social").first(),
     );
     cy.get("@item").contains("Starred").click();
-    cy.focused().invoke("index").should("eq", 12);
+    cy.focused().invoke("index").should("eq", 11);
   });
 
   it("drops beside the row under the pointer after the list auto-scrolls mid-drag", () => {
@@ -242,7 +238,7 @@ describe("Testing the Gmail Demo", () => {
   });
 
   it("prevents Inbox from Dragging into Categories", () => {
-    cy.dragAndDrop(
+    dragAndDrop(
       cy.get("@item").contains("Inbox").first(),
       cy.get("@item").contains("Social").first(),
     );

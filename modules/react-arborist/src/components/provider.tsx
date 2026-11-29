@@ -17,6 +17,8 @@ import {
   DragOverEvent,
   DragStartEvent,
   MouseSensor,
+  SensorDescriptor,
+  SensorOptions,
   TouchSensor,
   useSensor,
   useSensors,
@@ -31,7 +33,7 @@ import { actions as visibility } from "../state/open-slice.js";
 import { TreeProps } from "../types/tree-props.js";
 import { treeCollisionDetection } from "./collision-detection.js";
 import { useDragHandlers } from "../dnd/use-drag-handlers.js";
-import { OUTER_DROP_ID } from "../dnd/outer-drop-hook.js";
+import { createObservableRef, OUTER_DROP_ID } from "../dnd/outer-drop-hook.js";
 
 type Props<T> = {
   treeProps: TreeProps<T>;
@@ -144,12 +146,70 @@ function StandaloneDndContext<T>({
   );
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== "object" || value === null) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+function areOptionsEqual(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length && a.every((item, i) => areOptionsEqual(item, b[i]));
+  }
+  if (isPlainObject(a) && isPlainObject(b)) {
+    const keysA = Object.keys(a);
+    const keysB = Object.keys(b);
+    if (keysA.length !== keysB.length) return false;
+    return keysA.every(
+      (key) => Object.prototype.hasOwnProperty.call(b, key) && areOptionsEqual(a[key], b[key]),
+    );
+  }
+  return false;
+}
+
+function areSensorsEqual(
+  prev: SensorDescriptor<SensorOptions>[] | undefined,
+  next: SensorDescriptor<SensorOptions>[] | undefined,
+): boolean {
+  if (prev === next) return true;
+  if (!prev || !next || prev.length !== next.length) return false;
+  return prev.every(
+    (desc, i) => desc.sensor === next[i].sensor && areOptionsEqual(desc.options, next[i].options),
+  );
+}
+
+function useStableSensors(
+  sensors: SensorDescriptor<SensorOptions>[] | undefined,
+): SensorDescriptor<SensorOptions>[] | undefined {
+  const ref = useRef(sensors);
+  if (!areSensorsEqual(ref.current, sensors)) {
+    ref.current = sensors;
+  }
+  return ref.current;
+}
+
+function areShallowPropsEqual<T>(a: TreeProps<T>, b: TreeProps<T>): boolean {
+  const keysA = Object.keys(a) as (keyof TreeProps<T>)[];
+  const keysB = Object.keys(b) as (keyof TreeProps<T>)[];
+  if (keysA.length !== keysB.length) return false;
+  return keysA.every(
+    (key) => Object.prototype.hasOwnProperty.call(b, key) && Object.is(a[key], b[key]),
+  );
+}
+
 export function TreeProvider<T>({ treeProps, imperativeHandle, children }: Props<T>) {
   const list = useRef<FixedSizeList | VariableSizeList | null>(null);
-  const listEl = useRef<HTMLDivElement | null>(null);
+  const listEl = useMemo(() => createObservableRef<HTMLDivElement>(), []);
+  const stableSensors = useStableSensors(treeProps.sensors);
+  const stableTreeProps = useMemo(
+    () =>
+      stableSensors === treeProps.sensors ? treeProps : { ...treeProps, sensors: stableSensors },
+    [treeProps, stableSensors],
+  );
   const store = useRef<Store<RootState, Actions>>(
     // @ts-expect-error Redux 5 tightened createStore's PreloadedState generic; rootReducer is typed without it (v4-style).
-    createStore(rootReducer, initialState(treeProps)), // Migrate to configureStore to remove this.
+    createStore(rootReducer, initialState(stableTreeProps)), // Migrate to configureStore to remove this.
   );
   const state = useSyncExternalStore<RootState>(
     store.current.subscribe,
@@ -159,15 +219,20 @@ export function TreeProvider<T>({ treeProps, imperativeHandle, children }: Props
 
   /* The tree api object is stable. */
   const api = useMemo(() => {
-    return new TreeApi<T>(store.current, treeProps, list, listEl);
+    return new TreeApi<T>(store.current, stableTreeProps, list, listEl);
   }, []);
 
-  /* Make sure the tree instance stays in sync */
+  /* Make sure the tree instance stays in sync without a variable-length useMemo dependency array. */
   const updateCount = useRef(0);
-  useMemo(() => {
+  const prevTreePropsRef = useRef<TreeProps<T> | null>(null);
+  if (
+    !prevTreePropsRef.current ||
+    !areShallowPropsEqual(prevTreePropsRef.current, stableTreeProps)
+  ) {
+    prevTreePropsRef.current = stableTreeProps;
     updateCount.current += 1;
-    api.update(treeProps);
-  }, Object.values(treeProps));
+    api.update(stableTreeProps);
+  }
 
   /* Rebuild visible nodes when open state changes, without clobbering
      props set imperatively via api.update(). Bumping updateCount keeps
@@ -211,7 +276,7 @@ export function TreeProvider<T>({ treeProps, imperativeHandle, children }: Props
           <DndContext.Provider value={state.dnd}>
             <StandaloneDndContext
               tree={api}
-              treeProps={treeProps}
+              treeProps={stableTreeProps}
               onDragStart={onDragStart}
               onDragMove={onDragMove}
               onDragOver={onDragOver}

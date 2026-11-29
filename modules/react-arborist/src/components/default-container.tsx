@@ -1,6 +1,5 @@
 import { FixedSizeList, VariableSizeList } from "react-window";
 import { useDataUpdates, useTreeApi } from "../context.js";
-import { useOuterDropRef } from "../dnd/outer-drop-hook.js";
 import { focusNextElement, focusPrevElement } from "../utils.js";
 import { ListOuterElement } from "./list-outer-element.js";
 import { ListInnerElement } from "./list-inner-element.js";
@@ -247,10 +246,9 @@ export function DefaultContainer() {
  */
 function List() {
   const tree = useTreeApi();
-  const outerDropRef = useOuterDropRef();
   const commonProps = {
     className: tree.props.className,
-    outerRef: outerDropRef ?? tree.listEl,
+    outerRef: tree.listEl,
     itemCount: tree.visibleNodes.length,
     height: tree.height,
     width: tree.width,

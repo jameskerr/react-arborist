@@ -6,7 +6,7 @@
 
 import { createRef, useState } from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { useSensor, useSensors } from "@dnd-kit/core";
+import { MouseSensor, useDndContext, useSensor, useSensors } from "@dnd-kit/core";
 import type { Activators, SensorInstance, SensorOptions, SensorProps } from "@dnd-kit/core";
 import { treeCollisionDetection } from "../components/collision-detection.js";
 import { DefaultContainer } from "../components/default-container.js";
@@ -851,5 +851,183 @@ describe("DndProvider / DndContext integration", () => {
     expect(handleMove).toHaveBeenCalledWith(
       expect.objectContaining({ dragIds: ["1"], parentId: null, index: 1 }),
     );
+  });
+
+  test("switching from DefaultContainer to custom renderContainer and swapping its element keeps outer droppable live", async () => {
+    const handleMove = jest.fn();
+    const ref = createRef<TreeApi<Datum> | undefined>();
+    let registeredOuterNode: HTMLElement | null = null;
+    let swapCustomElement!: () => void;
+
+    function CustomContainer() {
+      const tree = useTreeApi<Datum>();
+      const { droppableContainers } = useDndContext();
+      const [variant, setVariant] = useState(0);
+      swapCustomElement = () => setVariant((v) => v + 1);
+      registeredOuterNode = droppableContainers.get(OUTER_DROP_ID)?.node.current ?? null;
+      return (
+        <div key={variant} role="tree" data-testid={`custom-list-${variant}`} ref={tree.listEl}>
+          {tree.visibleNodes.map((n, index) => (
+            <RowContainer
+              key={n.id}
+              index={index}
+              style={{ position: "absolute", top: index * 24, height: 24 }}
+            />
+          ))}
+        </div>
+      );
+    }
+
+    const { rerender } = render(
+      <Tree<Datum> ref={ref} data={data} rowHeight={24} onMove={handleMove}>
+        {Node}
+      </Tree>,
+    );
+
+    const defaultListEl = ref.current!.listEl.current!;
+    expect(defaultListEl).not.toBeNull();
+
+    // Switch from DefaultContainer to CustomContainer
+    await act(async () => {
+      rerender(
+        <Tree<Datum>
+          ref={ref}
+          data={data}
+          rowHeight={24}
+          renderContainer={CustomContainer}
+          onMove={handleMove}
+        >
+          {Node}
+        </Tree>,
+      );
+    });
+
+    const firstCustomEl = screen.getByTestId("custom-list-0");
+    expect(ref.current!.listEl.current).toBe(firstCustomEl);
+    expect(registeredOuterNode).toBe(firstCustomEl);
+
+    // Swap CustomContainer's internal element without re-rendering Tree
+    await act(async () => {
+      swapCustomElement();
+    });
+
+    const secondCustomEl = screen.getByTestId("custom-list-1");
+    expect(secondCustomEl).not.toBe(firstCustomEl);
+    expect(ref.current!.listEl.current).toBe(secondCustomEl);
+    expect(registeredOuterNode).toBe(secondCustomEl);
+
+    secondCustomEl.getBoundingClientRect = () =>
+      ({
+        top: 0,
+        bottom: 200,
+        left: 0,
+        right: 300,
+        width: 300,
+        height: 200,
+        x: 0,
+        y: 0,
+      }) as DOMRect;
+
+    const rows = screen.getAllByRole("treeitem") as HTMLElement[];
+    rows.forEach((row, i) => {
+      row.getBoundingClientRect = () =>
+        ({
+          top: i * 24,
+          bottom: i * 24 + 24,
+          left: 0,
+          right: 300,
+          width: 300,
+          height: 24,
+          x: 0,
+          y: i * 24,
+        }) as DOMRect;
+    });
+
+    fireEvent.mouseDown(screen.getByText("Root"), { clientX: 10, clientY: 12, button: 0 });
+    await act(async () => {
+      fireEvent.mouseMove(document, { clientX: 10, clientY: 120 });
+    });
+    await act(async () => {
+      fireEvent.mouseUp(document, { clientX: 10, clientY: 120 });
+    });
+
+    expect(handleMove).toHaveBeenCalledWith(
+      expect.objectContaining({ dragIds: ["1"], parentId: null, index: 1 }),
+    );
+  });
+
+  test("positions multi-select drag badge at the leading edge inside a relatively positioned preview", async () => {
+    const ref = createRef<TreeApi<Datum> | undefined>();
+    const { container } = render(
+      <Tree<Datum> ref={ref} data={data} rowHeight={24}>
+        {Node}
+      </Tree>,
+    );
+
+    await act(async () => {
+      ref.current!.select("1");
+      ref.current!.selectMulti("2");
+    });
+
+    const rootEl = screen.getByText("Root");
+    fireEvent.mouseDown(rootEl, { clientX: 10, clientY: 10, button: 0 });
+    await act(async () => {
+      fireEvent.mouseMove(document, { clientX: 10, clientY: 30 });
+    });
+
+    const preview = container.querySelector(".row.preview") as HTMLElement | null;
+    const badge = container.querySelector(".selected-count") as HTMLElement | null;
+    expect(preview).not.toBeNull();
+    expect(preview!.style.position).toBe("relative");
+    expect(badge).not.toBeNull();
+    expect(badge!.textContent).toBe("2");
+    expect(badge!.style.left).toBe("4px");
+    expect(badge!.style.right).toBe("");
+
+    await act(async () => {
+      fireEvent.mouseUp(document, { clientX: 10, clientY: 30 });
+    });
+  });
+
+  test("inline sensor options do not trigger extra Node renders across parent re-renders", () => {
+    let nodeRenders = 0;
+    const fiveRows: Datum[] = [
+      { id: "1", name: "One" },
+      { id: "2", name: "Two" },
+      { id: "3", name: "Three" },
+      { id: "4", name: "Four" },
+      { id: "5", name: "Five" },
+    ];
+
+    function CountingNode({ node, dragHandle }: NodeRendererProps<Datum>) {
+      nodeRenders += 1;
+      return <div ref={dragHandle}>{node.data.name}</div>;
+    }
+
+    let rerenderParent!: () => void;
+    function Parent() {
+      const [, setTick] = useState(0);
+      rerenderParent = () => setTick((t) => t + 1);
+      const sensors = useSensors(
+        useSensor(MouseSensor, {
+          activationConstraint: { distance: 5 },
+        }),
+      );
+      return (
+        <Tree<Datum> data={fiveRows} rowHeight={24} sensors={sensors}>
+          {CountingNode}
+        </Tree>
+      );
+    }
+
+    render(<Parent />);
+    expect(nodeRenders).toBeGreaterThanOrEqual(5);
+    nodeRenders = 0;
+
+    act(() => rerenderParent());
+    act(() => rerenderParent());
+    act(() => rerenderParent());
+
+    expect(nodeRenders).toBe(0);
   });
 });

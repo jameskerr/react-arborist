@@ -50,7 +50,7 @@ describe("Variable Row Height Demo", () => {
   it("recomputes offsets after a drag and drop", () => {
     cy.contains("[role=treeitem]", "installer.dmg").should("have.css", "top", "256px");
 
-    cy.dragAndDrop(
+    dragAndDrop(
       cy.contains("[role=treeitem]", "installer.dmg"),
       cy.contains("[role=treeitem]", "report.txt"),
     );
