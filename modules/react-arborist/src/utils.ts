@@ -1,5 +1,5 @@
-import { NodeApi } from "./interfaces/node-api.js";
-import { TreeApi } from "./interfaces/tree-api.js";
+import type { NodeApi } from "./interfaces/node-api.js";
+import type { TreeApi } from "./interfaces/tree-api.js";
 
 export function bound(n: number, min: number, max: number) {
   return Math.max(Math.min(n, max), min);
@@ -36,7 +36,7 @@ export const indexOf = (node: NodeApi<any>) => {
 
 export function noop() {}
 
-export function dfs(node: NodeApi<any>, id: string): NodeApi<any> | null {
+export function dfs<T>(node: NodeApi<T>, id: string): NodeApi<T> | null {
   if (!node) return null;
   if (node.id === id) return node;
   if (node.children) {

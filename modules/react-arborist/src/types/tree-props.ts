@@ -3,7 +3,7 @@ import type * as handlers from "./handlers.js";
 import type * as renderers from "./renderers.js";
 import { ElementType, MouseEventHandler } from "react";
 import { ListOnScrollProps, CommonProps as ReactWindowCommonProps } from "react-window";
-import { NodeApi } from "../interfaces/node-api.js";
+import type { NodeApi } from "../interfaces/node-api.js";
 import type { OpenMap } from "../state/open-slice.js";
 import type { DndContextProps, SensorDescriptor, SensorOptions } from "@dnd-kit/core";
 

@@ -41,8 +41,6 @@ type Props<T> = {
   children: ReactNode;
 };
 
-const SERVER_STATE = initialState();
-
 const MOUSE_SENSOR_OPTIONS = {
   activationConstraint: {
     distance: 5,
@@ -214,7 +212,7 @@ export function TreeProvider<T>({ treeProps, imperativeHandle, children }: Props
   const state = useSyncExternalStore<RootState>(
     store.current.subscribe,
     store.current.getState,
-    () => SERVER_STATE,
+    store.current.getState,
   );
 
   /* The tree api object is stable. */
@@ -243,7 +241,13 @@ export function TreeProvider<T>({ treeProps, imperativeHandle, children }: Props
   }, [state.nodes.open]);
 
   /* Drop any hover still waiting for an animation frame. */
-  useEffect(() => () => api.cancelHover(), [api]);
+  useEffect(
+    () => () => {
+      api.cancelHover();
+      api.clearTypeahead();
+    },
+    [api],
+  );
 
   /* Expose the tree api */
   useImperativeHandle(imperativeHandle, () => api);

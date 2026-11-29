@@ -1,7 +1,7 @@
 import type { XYCoord } from "../types/renderers.js";
-import { NodeApi } from "../interfaces/node-api.js";
+import type { NodeApi } from "../interfaces/node-api.js";
 import { bound, indexOf, isClosed, isItem } from "../utils.js";
-import { DropResult } from "./drop-hook.js";
+import type { DropResult } from "./drop-hook.js";
 
 /* The only DOM capability the drop maths needs. An element satisfies it, and so
    does a plain rect object, which keeps computeDrop testable without layout. */
@@ -138,17 +138,8 @@ export function computeDrop(args: Args): ComputedDrop {
     };
   }
 
-  /* The node above the cursor line is an item */
-  if (isItem(above)) {
-    const level = bound(hoverLevel, below?.level || 0, above.level);
-    return {
-      drop: walkUpFrom(above, level),
-      cursor: lineCursor(above.rowIndex! + 1, level),
-    };
-  }
-
-  /* The node above the cursor line is a closed folder */
-  if (isClosed(above)) {
+  /* The node above the cursor line is an item or a closed folder */
+  if (isItem(above) || isClosed(above)) {
     const level = bound(hoverLevel, below?.level || 0, above.level);
     return {
       drop: walkUpFrom(above, level),
@@ -157,7 +148,7 @@ export function computeDrop(args: Args): ComputedDrop {
   }
 
   /*
-   * The node above the cursor is an open folder — empty or with children.
+   * The node above the cursor is an open folder (empty or with children).
    * `below` is either the folder's first child (children) or its next sibling
    * (empty), but neither pins the slide: the deep end is the folder's first
    * child (above.level + 1) and the shallow end walks up the ancestor chain,
