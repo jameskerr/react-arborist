@@ -31,8 +31,10 @@ Cypress.Commands.add("visitHydrated", (url) => {
   cy.get("html[data-hydrated]");
 });
 
-// react-dnd applies a dragover on the next animation frame, so a drop fired in
-// the same frame reads the pointer position from dragstart instead.
+// react-dnd applies a dragover on the next animation frame. On drop, it calls
+// our hover() before storing the drop's own pointer position, so hover() reads
+// the last stored one. Without a frame between dragover and drop, that's the
+// dragstart position.
 Cypress.Commands.add("nextFrame", () =>
   cy
     .window()
