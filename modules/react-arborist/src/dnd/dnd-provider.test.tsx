@@ -1030,4 +1030,97 @@ describe("DndProvider / DndContext integration", () => {
 
     expect(nodeRenders).toBe(0);
   });
+
+  test("uses the row element dimensions rather than a small dragHandle grip for DragOverlay", async () => {
+    function GripNode({ node, dragHandle }: NodeRendererProps<Datum>) {
+      return (
+        <div>
+          <span ref={dragHandle} data-testid={`grip-${node.id}`}>
+            ::
+          </span>
+          <span>{node.data.name}</span>
+        </div>
+      );
+    }
+
+    const { container } = render(
+      <Tree<Datum> data={data} rowHeight={24}>
+        {GripNode}
+      </Tree>,
+    );
+
+    const grip = screen.getByTestId("grip-1");
+    const row = grip.closest("[role=treeitem]") as HTMLElement;
+
+    row.getBoundingClientRect = () =>
+      ({ top: 0, bottom: 24, left: 0, right: 400, width: 400, height: 24, x: 0, y: 0 }) as DOMRect;
+    grip.getBoundingClientRect = () =>
+      ({ top: 4, bottom: 20, left: 4, right: 20, width: 16, height: 16, x: 4, y: 4 }) as DOMRect;
+
+    fireEvent.mouseDown(grip, { clientX: 10, clientY: 10, button: 0 });
+    await act(async () => {
+      fireEvent.mouseMove(document, { clientX: 10, clientY: 30 });
+    });
+
+    const preview = container.querySelector(".row.preview") as HTMLElement | null;
+    expect(preview).not.toBeNull();
+    const overlayWrapper = preview!.parentElement as HTMLElement;
+    expect(overlayWrapper.style.width).toBe("400px");
+    expect(overlayWrapper.style.height).toBe("24px");
+
+    await act(async () => {
+      fireEvent.mouseUp(document, { clientX: 10, clientY: 30 });
+    });
+  });
+
+  test("preserves stylesheet touch-action on the dragHandle element", () => {
+    /* jsdom's CSSOM leaves computed touchAction undefined even for <style>
+       rules, so simulate the browser's computed touch-action for .custom-grip. */
+    const realGetComputedStyle = window.getComputedStyle;
+    const spy = jest.spyOn(window, "getComputedStyle").mockImplementation((el, pseudo) => {
+      const style = realGetComputedStyle(el, pseudo);
+      if (el instanceof Element && el.classList.contains("custom-grip")) {
+        return { ...style, touchAction: "none" } as CSSStyleDeclaration;
+      }
+      return style;
+    });
+
+    function StyledGripNode({ node, dragHandle }: NodeRendererProps<Datum>) {
+      return (
+        <div ref={dragHandle} className="custom-grip" data-testid={`styled-grip-${node.id}`}>
+          {node.data.name}
+        </div>
+      );
+    }
+
+    try {
+      render(
+        <Tree<Datum> data={data} rowHeight={24}>
+          {StyledGripNode}
+        </Tree>,
+      );
+
+      const grip = screen.getByTestId("styled-grip-1");
+      expect(grip.style.touchAction).not.toBe("manipulation");
+      expect(grip.getAttribute("style")).toBeNull();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  test("does not set touch-action when custom sensors are passed", () => {
+    function CustomSensorsTree() {
+      const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 5 } }));
+      return (
+        <Tree<Datum> data={data} rowHeight={24} sensors={sensors}>
+          {Node}
+        </Tree>
+      );
+    }
+
+    render(<CustomSensorsTree />);
+    const root = screen.getByText("Root");
+    expect(root.style.touchAction).not.toBe("manipulation");
+    expect(root.getAttribute("style")).toBeNull();
+  });
 });

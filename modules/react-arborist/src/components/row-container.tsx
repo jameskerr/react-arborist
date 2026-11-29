@@ -4,7 +4,7 @@ import { canDragNode, DragHandleRef, DragListeners, useDragHook } from "../dnd/d
 import { useDropHook } from "../dnd/drop-hook.js";
 import { useDestinationUpdates } from "../hooks/use-destination-updates.js";
 import { useFreshNode } from "../hooks/use-fresh-node.js";
-import { NodeApi } from "../interfaces/node-api.js";
+import type { NodeApi } from "../interfaces/node-api.js";
 
 type Props = {
   style: React.CSSProperties;
@@ -34,12 +34,18 @@ export const RowContainer = React.memo(function RowContainer<T>({ index, style }
   const el = useRef<HTMLElement | null>(null);
   const shouldFocusRef = useRef(false);
   shouldFocusRef.current = !node.isEditing && node.isFocused;
-  const { dragHandle, attributes: dragAttributes, listeners: dragListeners } = useDragHook<T>(node);
+  const {
+    dragHandle,
+    setNodeRef: setDragNodeRef,
+    attributes: dragAttributes,
+    listeners: dragListeners,
+  } = useDragHook<T>(node);
   const dropRef = useDropHook(el, node);
   const innerRef = useCallback(
     (n: HTMLElement | null) => {
       const replaced = n !== null && n !== el.current;
       el.current = n;
+      setDragNodeRef(n);
       dropRef(n);
       /* Re-focus when a custom renderRow replaces a focused row's DOM element
          without toggling node.isFocused or node.isEditing. */
@@ -47,7 +53,7 @@ export const RowContainer = React.memo(function RowContainer<T>({ index, style }
         n.focus({ preventScroll: true });
       }
     },
-    [dropRef],
+    [setDragNodeRef, dropRef],
   );
 
   useEffect(() => {

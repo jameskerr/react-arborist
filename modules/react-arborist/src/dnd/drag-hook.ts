@@ -1,7 +1,8 @@
 import React, { useCallback, useMemo, useRef } from "react";
 import { useDraggable } from "@dnd-kit/core";
 import type { DraggableAttributes } from "@dnd-kit/core";
-import { NodeApi } from "../interfaces/node-api.js";
+import { useTreeApi } from "../context.js";
+import type { NodeApi } from "../interfaces/node-api.js";
 
 /* A node can start a drag only when it's draggable and not currently being
    renamed. Without the editing guard, dragging inside the rename input would
@@ -15,6 +16,9 @@ export type DragListeners = Record<string, (event: React.SyntheticEvent) => void
 
 export type DragHook = {
   dragHandle: DragHandleRef;
+  /* Registers the full row element as the draggable node so DragOverlay
+     measures the row rather than a narrow grip handle inside it. */
+  setNodeRef: (element: HTMLElement | null) => void;
   /* dnd-kit's aria attributes. They belong on the row (the element that takes
      focus), not on the handle; see row-container.tsx. */
   attributes: DraggableAttributes;
@@ -22,7 +26,9 @@ export type DragHook = {
 };
 
 export function useDragHook<T>(node: NodeApi<T>): DragHook {
+  const tree = useTreeApi<T>();
   const isEnabled = canDragNode(node);
+  const usesDefaultSensors = !tree.props.sensors;
 
   const { attributes, listeners, setNodeRef, setActivatorNodeRef } = useDraggable({
     id: node.id,
@@ -42,23 +48,31 @@ export function useDragHook<T>(node: NodeApi<T>): DragHook {
   const dragHandle: DragHandleRef = useCallback(
     (element: HTMLElement | null) => {
       handleElRef.current = element;
-      setNodeRef(element);
       setActivatorNodeRef(element);
       detachRef.current?.();
       detachRef.current = null;
       if (!element) return;
 
       /* TouchSensor turns a press and hold into a drag, so the list can still be
-         scrolled by swiping across a row. Leave a consumer's own inline
-         touch-action alone, and don't touch rows that can't drag. */
-      if (isEnabled && !element.style.touchAction) {
+         scrolled by swiping across a row. Only set manipulation for the default
+         sensors (e.g. PointerSensor consumers manage their own touch-action),
+         leave inline or stylesheet touch-action alone, and skip non-draggable rows. */
+      const computedTouchAction =
+        typeof window !== "undefined" && typeof window.getComputedStyle === "function"
+          ? window.getComputedStyle(element).touchAction
+          : "";
+      const hasCustomTouchAction =
+        Boolean(element.style.touchAction) ||
+        (Boolean(computedTouchAction) && computedTouchAction !== "auto");
+
+      if (isEnabled && usesDefaultSensors && !hasCustomTouchAction) {
         element.style.touchAction = "manipulation";
         detachRef.current = () => {
           element.style.touchAction = "";
         };
       }
     },
-    [isEnabled, setNodeRef, setActivatorNodeRef],
+    [isEnabled, usesDefaultSensors, setActivatorNodeRef],
   );
 
   /* Route activators through React event props on the row so a child's
@@ -77,5 +91,5 @@ export function useDragHook<T>(node: NodeApi<T>): DragHook {
     return wrapped;
   }, [listeners]);
 
-  return { dragHandle, attributes, listeners: dragListeners };
+  return { dragHandle, setNodeRef, attributes, listeners: dragListeners };
 }

@@ -115,19 +115,21 @@ describe("Testing the Gmail Demo", () => {
     dragAndDrop(
       cy.get("@item").contains("Inbox").first(),
       cy.get("@item").contains("Sent").first(),
+      { yRatio: 0.9 },
     );
 
     cy.get("@item").contains("Inbox").click();
-    cy.focused().invoke("index").should("eq", 2);
+    cy.focused().invoke("index").should("eq", 3);
   });
 
   it("drags and drops into folder", () => {
     dragAndDrop(
       cy.get("@item").contains("Starred").first(),
-      cy.get("@item").contains("Social").first(),
+      cy.contains("[role=treeitem]", "Social"),
+      { yRatio: 0.9 },
     );
     cy.get("@item").contains("Starred").click();
-    cy.focused().invoke("index").should("eq", 11);
+    cy.focused().invoke("index").should("eq", 12);
   });
 
   it("drops beside the row under the pointer after the list auto-scrolls mid-drag", () => {
