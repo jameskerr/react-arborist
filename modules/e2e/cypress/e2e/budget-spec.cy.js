@@ -6,7 +6,7 @@ import { dragAndDrop } from "../support/drag.js";
 
 describe("Budget Tree Demo", () => {
   beforeEach(() => {
-    cy.visit("http://localhost:3000/budget");
+    cy.visitHydrated("http://localhost:3000/budget");
     cy.get("[role=treeitem]").as("item");
   });
 

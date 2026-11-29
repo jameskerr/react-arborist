@@ -34,6 +34,10 @@ npm install react-arborist @dnd-kit/core
 yarn add react-arborist @dnd-kit/core
 ```
 
+```bash
+pnpm add react-arborist react-dnd react-dnd-html5-backend
+```
+
 ## Examples
 
 Assume our data is this:
