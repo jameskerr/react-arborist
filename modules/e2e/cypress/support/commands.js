@@ -40,3 +40,13 @@ Cypress.Commands.add("nextFrame", () =>
     .window()
     .then((win) => new Cypress.Promise((resolve) => win.requestAnimationFrame(() => resolve()))),
 );
+
+// `position` is where on dst the dragover and drop fire, as a Cypress position name.
+Cypress.Commands.add("dragAndDrop", (src, dst, position = "center") => {
+  const dataTransfer = new DataTransfer();
+  src.trigger("dragstart", { dataTransfer });
+  dst.trigger("dragover", position, { dataTransfer });
+  cy.nextFrame();
+  dst.trigger("drop", position, { dataTransfer });
+  dst.trigger("dragend", { dataTransfer });
+});
