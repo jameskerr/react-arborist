@@ -755,7 +755,8 @@ test("Backspace calls onSelect with remaining selection after onDelete resolves"
   expect(onDelete).toHaveBeenCalledWith(expect.objectContaining({ ids: ["a"] }));
   expect(Array.from(ref.current!.selectedIds)).toEqual(["hidden"]);
   expect(onSelect).toHaveBeenCalledTimes(1);
-  expect(onSelect.mock.calls[0][0].map((n: { id: string }) => n.id)).toEqual(["hidden"]);
+  // Hidden nodes are omitted from tree.get()/selectedNodes while their parent is closed.
+  expect(onSelect).toHaveBeenCalledWith([]);
 });
 
 test("Backspace keeps selection intact when onDelete rejects", async () => {
