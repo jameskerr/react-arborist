@@ -410,7 +410,7 @@ Clicking empty space already clears the selection by default; pass the [`disable
 react-arborist uses `@dnd-kit` for drag and drop:
 
 - **Peer dependency**: `@dnd-kit/core` (^6.3.1) is a peer dependency alongside `react` and `react-dom`.
-- **Mouse & touch support**: Mouse drags start after a short move. Touch drags start on a press and hold, so swiping a row still scrolls the list; the drag handle gets `touch-action: manipulation` for that.
+- **Mouse & touch support**: Mouse drags start after a short move. Touch drags start on a press and hold, so swiping a row still scrolls the list; with the default sensors, the drag handle gets `touch-action: manipulation` unless it already sets a non-`auto` `touch-action`.
 - **Sensors prop**: Pass custom pointer-based sensors via the `sensors` prop (`useSensors(...)`, e.g. `MouseSensor`, `TouchSensor`, `PointerSensor`, or custom pointer/mouse/touch sensors) to customize activation constraints (such as distance or delay thresholds). Non-pointer sensors like `@dnd-kit`'s `KeyboardSensor` are not supported because hover targeting and collision detection measure live pointer coordinates. The prop is typed with `@dnd-kit/core`'s `SensorDescriptor<SensorOptions>[]` (which `useSensors()` returns, erasing sensor-specific generics), so the public API tracks the 6.x line and a future major may change that type.
 - **Screen readers**: Instructions are pointer-only (no Space-bar prompt), and announcements use each node's `data.name`, falling back to its id. Pass an `accessibility` prop to replace the instructions or announcements, or to suppress them.
 
@@ -422,7 +422,7 @@ Drag and drop is pointer-only. The default sensors deliberately exclude `@dnd-ki
 
 ### Custom sensors
 
-Configure pointer-based sensors (`MouseSensor`, `TouchSensor`, `PointerSensor`, or custom pointer/mouse/touch sensors) on the tree using `@dnd-kit/core`. Keep sensor options and descriptors referentially stable across renders (for example, hoist options constants outside the component or memoize `sensors`) to avoid unnecessary re-renders:
+Configure pointer-based sensors (`MouseSensor`, `TouchSensor`, `PointerSensor`, or custom pointer/mouse/touch sensors) on the tree using `@dnd-kit/core`. When you pass `sensors`, react-arborist does not set `touch-action` on the drag handle, so set it yourself on your handle element (`touch-action: manipulation` for `TouchSensor`, or `touch-action: none` for `PointerSensor`). Keep sensor options and descriptors referentially stable across renders (for example, hoist options constants outside the component or memoize `sensors`) to avoid unnecessary re-renders:
 
 ```tsx
 import { useSensor, useSensors, MouseSensor, TouchSensor } from "@dnd-kit/core";
