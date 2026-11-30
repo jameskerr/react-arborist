@@ -1,42 +1,63 @@
-import { useDrop } from "react-dnd";
+import { MutableRefObject, useEffect } from "react";
+import { useDroppable } from "@dnd-kit/core";
 import { useTreeApi } from "../context.js";
-import { DragItem } from "../types/dnd.js";
-import { computeDrop } from "./compute-drop.js";
-import { DropResult } from "./drop-hook.js";
+
+export const OUTER_DROP_ID = "__REACT_ARBORIST_OUTER_DROP__";
+
+type Listener<T> = (value: T | null) => void;
+const refListeners = new WeakMap<MutableRefObject<unknown>, Set<Listener<unknown>>>();
+
+/** Creates a MutableRefObject whose `.current` writes notify subscribers synchronously. */
+export function createObservableRef<T>(initialValue: T | null = null): MutableRefObject<T | null> {
+  let current = initialValue;
+  const listeners = new Set<Listener<T>>();
+  const ref = {} as MutableRefObject<T | null>;
+
+  Object.defineProperty(ref, "current", {
+    enumerable: true,
+    configurable: true,
+    get: () => current,
+    set: (next: T | null) => {
+      if (next === current) return;
+      current = next;
+      for (const listener of listeners) {
+        listener(next);
+      }
+    },
+  });
+
+  refListeners.set(ref, listeners as Set<Listener<unknown>>);
+  return ref;
+}
+
+function subscribeRef<T>(ref: MutableRefObject<T | null>, listener: Listener<T>): () => void {
+  const listeners = refListeners.get(ref) as Set<Listener<T>> | undefined;
+  if (!listeners) return () => {};
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
 
 export function useOuterDrop() {
   const tree = useTreeApi();
+  const { setNodeRef } = useDroppable({
+    id: OUTER_DROP_ID,
+    data: {
+      isOuterDrop: true,
+    },
+  });
 
-  // In case we drop an item at the bottom of the list
-  const [, drop] = useDrop<DragItem, DropResult | null, { isOver: boolean }>(
-    () => ({
-      accept: "NODE",
-      canDrop: (_item, m) => {
-        if (!m.isOver({ shallow: true })) return false;
-        return tree.canDrop();
-      },
-      hover: (_item, m) => {
-        if (!m.isOver({ shallow: true })) return;
-        const offset = m.getClientOffset();
-        if (!tree.listEl.current || !offset) return;
-        const { cursor, drop } = computeDrop({
-          element: tree.listEl.current,
-          offset: offset,
-          indent: tree.indent,
-          node: null,
-          prevNode: tree.visibleNodes[tree.visibleNodes.length - 1],
-          nextNode: null,
-        });
-        tree.hover(drop, cursor);
-      },
-      drop: (_item, m) => {
-        if (!m.isOver({ shallow: true })) return null;
-        if (!m.canDrop()) return null;
-        tree.drop();
-      },
-    }),
-    [tree],
-  );
-
-  drop(tree.listEl);
+  /* Subscribe to tree.listEl writes so default Fixed/Variable lists, late-mounted
+     containers, and custom renderContainers that swap tree.listEl internally all
+     keep OUTER_DROP_ID registered on the live DOM node. */
+  useEffect(() => {
+    const ref = tree.listEl;
+    setNodeRef(ref.current);
+    const unsubscribe = subscribeRef(ref, setNodeRef);
+    return () => {
+      unsubscribe();
+      setNodeRef(null);
+    };
+  }, [tree, setNodeRef]);
 }

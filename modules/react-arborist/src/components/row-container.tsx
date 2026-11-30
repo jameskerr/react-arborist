@@ -1,21 +1,92 @@
 import React, { useCallback, useEffect, useMemo, useRef } from "react";
 import { useDataUpdates, useNodesContext, useTreeApi } from "../context.js";
-import { useDragHook } from "../dnd/drag-hook.js";
+import { canDragNode, DragHandleRef, DragListeners, useDragHook } from "../dnd/drag-hook.js";
 import { useDropHook } from "../dnd/drop-hook.js";
 import { useDestinationUpdates } from "../hooks/use-destination-updates.js";
 import { useFreshNode } from "../hooks/use-fresh-node.js";
+import type { NodeApi } from "../interfaces/node-api.js";
 
 type Props = {
   style: React.CSSProperties;
   index: number;
 };
 
+type RowViewProps<T> = {
+  style: React.CSSProperties;
+  node: NodeApi<T>;
+  dragRef: DragHandleRef;
+  dragListeners: DragListeners | undefined;
+  describedBy: string | undefined;
+  innerRef: (element: HTMLElement | null) => void;
+};
+
+/* A row is rendered in two parts. The outer part calls dnd-kit's useDraggable
+   and useDroppable: both read dnd-kit's InternalContext, whose value changes
+   whenever the hovered row changes. Keeping them out here means that update
+   re-renders this small component, not the (arbitrarily expensive) Row and Node
+   below (#385). RowView still subscribes to the node, data, and destination
+   state it actually paints. */
 export const RowContainer = React.memo(function RowContainer<T>({ index, style }: Props) {
+  useDataUpdates(); // Re-render when tree props or visability changes
+  const _ = useNodesContext(); // So that useFreshNode sees node state changes
+  const node = useFreshNode<T>(index);
+
+  const el = useRef<HTMLElement | null>(null);
+  const shouldFocusRef = useRef(false);
+  shouldFocusRef.current = !node.isEditing && node.isFocused;
+  const {
+    dragHandle,
+    setNodeRef: setDragNodeRef,
+    attributes: dragAttributes,
+    listeners: dragListeners,
+  } = useDragHook<T>(node);
+  const dropRef = useDropHook(el, node);
+  const innerRef = useCallback(
+    (n: HTMLElement | null) => {
+      const replaced = n !== null && n !== el.current;
+      el.current = n;
+      setDragNodeRef(n);
+      dropRef(n);
+      /* Re-focus when a custom renderRow replaces a focused row's DOM element
+         without toggling node.isFocused or node.isEditing. */
+      if (replaced && shouldFocusRef.current) {
+        n.focus({ preventScroll: true });
+      }
+    },
+    [setDragNodeRef, dropRef],
+  );
+
+  useEffect(() => {
+    if (!node.isEditing && node.isFocused) {
+      el.current?.focus({ preventScroll: true });
+    }
+  }, [node.isEditing, node.isFocused]);
+
+  return (
+    <RowView
+      style={style}
+      node={node}
+      dragRef={dragHandle}
+      dragListeners={dragListeners}
+      describedBy={canDragNode(node) ? dragAttributes["aria-describedby"] : undefined}
+      innerRef={innerRef}
+    />
+  );
+});
+
+function RowViewInner<T>({
+  style,
+  node,
+  dragRef,
+  dragListeners,
+  describedBy,
+  innerRef,
+}: RowViewProps<T>) {
   /* When will the <Row> will re-render.
    *
    * The row component is memo'd so it will only render
    * when a new instance of the NodeApi class is passed
-   * to it.
+   * to it, or when tree/node/destination state changes.
    *
    * The TreeApi instance is stable. It does not
    * change when the internal state changes.
@@ -28,21 +99,9 @@ export const RowContainer = React.memo(function RowContainer<T>({ index, style }
    */
 
   useDataUpdates(); // Re-render when tree props or visability changes
-  const _ = useNodesContext(); // So that we re-render appropriately
+  useNodesContext(); // Keep derived node/tree state (e.g. isOnlySelection, tree.selectedIds) current
   const tree = useTreeApi<T>(); // Tree already has the fresh state
-  const node = useFreshNode<T>(index);
   useDestinationUpdates(node.id); // Re-render when this row becomes the drop target
-
-  const el = useRef<HTMLDivElement | null>(null);
-  const dragRef = useDragHook<T>(node);
-  const dropRef = useDropHook(el, node);
-  const innerRef = useCallback(
-    (n: any) => {
-      el.current = n;
-      dropRef(n);
-    },
-    [dropRef],
-  );
 
   const indent = tree.indent * node.level;
   const nodeStyle = useMemo(() => ({ paddingLeft: indent }), [indent]);
@@ -64,16 +123,16 @@ export const RowContainer = React.memo(function RowContainer<T>({ index, style }
     "aria-level": node.level + 1,
     "aria-selected": node.isSelected,
     "aria-expanded": node.isOpen,
+    /* dnd-kit's aria-describedby goes on the row (the element that takes focus)
+       only when the row can drag. role, tabIndex, aria-roledescription, and
+       aria-disabled are left out: the row already has treeitem semantics, the
+       tree owns focus, and a non-draggable row is still interactive. */
+    "aria-describedby": describedBy,
     style: rowStyle,
     tabIndex: -1,
     className: tree.props.rowClassName,
+    ...dragListeners,
   };
-
-  useEffect(() => {
-    if (!node.isEditing && node.isFocused) {
-      el.current?.focus({ preventScroll: true });
-    }
-  }, [node.isEditing, node.isFocused, el.current]);
 
   const Node = tree.renderNode;
   const Row = tree.renderRow;
@@ -83,4 +142,6 @@ export const RowContainer = React.memo(function RowContainer<T>({ index, style }
       <Node node={node} tree={tree} style={nodeStyle} dragHandle={dragRef} />
     </Row>
   );
-});
+}
+
+const RowView = React.memo(RowViewInner) as typeof RowViewInner;
