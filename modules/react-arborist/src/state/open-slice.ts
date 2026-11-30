@@ -1,15 +1,13 @@
 import { ActionTypes } from "../types/utils.js";
+import { getOwn, setOwn } from "../utils.js";
 
 /* Types */
 export type OpenMap = { [id: string]: boolean };
 export type OpenSlice = { unfiltered: OpenMap; filtered: OpenMap };
 
-// No prototype, so ids like "toString" and "__proto__" are ordinary keys.
-const openMap = (...entries: OpenMap[]): OpenMap => Object.assign(Object.create(null), ...entries);
-
 export const initialOpenState = (unfiltered: OpenMap = {}): OpenSlice => ({
-  filtered: openMap(),
-  unfiltered: openMap(unfiltered),
+  filtered: {},
+  unfiltered,
 });
 
 /* Actions */
@@ -30,16 +28,24 @@ export const actions = {
 
 /* Reducer */
 
-function openMapReducer(state: OpenMap = openMap(), action: ActionTypes<typeof actions>) {
+// A spread compiles to Object.assign, which would drop a "__proto__" key.
+function withOpen(state: OpenMap, id: string, open: boolean): OpenMap {
+  const next: OpenMap = {};
+  for (const key of Object.keys(state)) setOwn(next, key, state[key]);
+  setOwn(next, id, open);
+  return next;
+}
+
+function openMapReducer(state: OpenMap = {}, action: ActionTypes<typeof actions>) {
   if (action.type === "VISIBILITY_OPEN") {
-    return openMap(state, { [action.id]: true });
+    return withOpen(state, action.id, true);
   } else if (action.type === "VISIBILITY_CLOSE") {
-    return openMap(state, { [action.id]: false });
+    return withOpen(state, action.id, false);
   } else if (action.type === "VISIBILITY_TOGGLE") {
-    const prev = state[action.id];
-    return openMap(state, { [action.id]: !prev });
+    const prev = getOwn(state, action.id);
+    return withOpen(state, action.id, !prev);
   } else if (action.type === "VISIBILITY_CLEAR") {
-    return openMap();
+    return {};
   } else {
     return state;
   }

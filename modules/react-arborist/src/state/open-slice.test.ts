@@ -5,15 +5,9 @@ test("VISIBILITY_TOGGLE opens an id like toString the first time", () => {
   expect(state.unfiltered["toString"]).toBe(true);
 });
 
-test("open maps have no inherited keys", () => {
-  const states = [
-    initialOpenState({ a: true }),
-    reducer(initialOpenState(), actions.open("a", false)),
-    reducer(initialOpenState(), actions.close("a", true)),
-    reducer(initialOpenState({ a: true }), actions.clear(false)),
-  ];
-  for (const { filtered, unfiltered } of states) {
-    expect(filtered["constructor"]).toBeUndefined();
-    expect(unfiltered["constructor"]).toBeUndefined();
-  }
+test("an id like __proto__ is kept as a key when the map is updated", () => {
+  let state = reducer(initialOpenState(), actions.open("__proto__", false));
+  state = reducer(state, actions.close("a", false));
+  expect(Object.keys(state.unfiltered)).toEqual(["__proto__", "a"]);
+  expect(Object.getPrototypeOf(state.unfiltered)).toBe(Object.prototype);
 });

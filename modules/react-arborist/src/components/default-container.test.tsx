@@ -473,6 +473,30 @@ test("Backspace skips selected nodes that are hidden inside a collapsed folder",
   expect(onDelete).not.toHaveBeenCalled();
 });
 
+test("Backspace skips a hidden selected node whose id is toString", async () => {
+  const ref = createRef<TreeApi<Datum> | undefined>();
+  const onDelete = jest.fn();
+  render(
+    <Tree<Datum>
+      data={[{ id: "f", name: "f", children: [{ id: "toString", name: "toString" }] }]}
+      openByDefault
+      ref={ref}
+      onDelete={onDelete}
+    />,
+  );
+
+  await act(async () => {
+    ref.current!.select("toString");
+    ref.current!.close("f");
+  });
+
+  await act(async () => {
+    fireEvent.keyDown(screen.getByRole("tree"), { key: "Backspace" });
+  });
+
+  expect(onDelete).not.toHaveBeenCalled();
+});
+
 test("Backspace deletes the selected row, not the row that has focus", async () => {
   const ref = createRef<TreeApi<Datum> | undefined>();
   const onDelete = jest.fn();

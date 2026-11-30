@@ -652,8 +652,8 @@ describe("ids like toString aren't mistaken for nodes in the tree", () => {
 
   test("indexOf finds no row for them", () => {
     const api = setupApi({ data: rowData });
-    expect(api.indexOf("toString")).toBeUndefined();
-    expect(api.indexOf("constructor")).toBeUndefined();
+    expect(api.indexOf("toString")).toBeNull();
+    expect(api.indexOf("constructor")).toBeNull();
   });
 
   test("filtering hides nodes with those ids when they don't match", () => {
@@ -699,11 +699,11 @@ describe("ids like toString aren't mistaken for nodes in the tree", () => {
     expect(api.isSelected("__proto__")).toBe(true);
   });
 
-  test("openState has no inherited keys", () => {
-    const api = setupApi({ data: [{ id: "a", children: [] }], openByDefault: false });
-    expect(api.openState["constructor"]).toBeUndefined();
-    api.open("a");
-    expect(api.openState["a"]).toBe(true);
-    expect(api.openState["constructor"]).toBeUndefined();
+  test("a folder with id __proto__ opens, and the public maps keep their prototype", () => {
+    const api = setupApi({ data: [{ id: "__proto__", children: [] }], openByDefault: false });
+    api.open("__proto__");
+    expect(api.isOpen("__proto__")).toBe(true);
+    expect(api.idToIndex.hasOwnProperty("__proto__")).toBe(true);
+    expect(api.openState.hasOwnProperty("__proto__")).toBe(true);
   });
 });
