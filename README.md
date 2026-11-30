@@ -378,6 +378,7 @@ interface TreeProps<T> {
   /* Drag and drop (@dnd-kit) */
   sensors?: SensorDescriptor<SensorOptions>[];
   accessibility?: DndContextProps["accessibility"];
+  externalDndContext?: boolean;
 }
 ```
 
@@ -416,7 +417,38 @@ react-arborist uses `@dnd-kit` for drag and drop:
 
 ### Drag context
 
-Each `<Tree>` creates and owns its own `<DndContext>`. Coordinating several trees (or a tree plus your own droppables) inside a shared `<DndContext>` is not supported in v5; see [#396](https://github.com/jameskerr/react-arborist/issues/396).
+By default, each `<Tree>` creates and owns its own `<DndContext>`, so multiple standalone trees work side by side without conflicts.
+
+To coordinate several trees together, or drag tree items onto external `@dnd-kit` droppables inside one parent `<DndContext>`, pass `externalDndContext` to each `<Tree>` and pass `treeCollisionDetection` to the parent `<DndContext>`. Each tree namespaces its draggable and droppable IDs internally and filters events and drag overlays to its own nodes, while exposing `{ id, node, data, treeId }` on `active.data.current` for your parent `onDragEnd` handler:
+
+```tsx
+import { DndContext, MouseSensor, TouchSensor, useSensor, useSensors } from "@dnd-kit/core";
+import { Tree, treeCollisionDetection } from "react-arborist";
+
+function App() {
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } }),
+  );
+
+  return (
+    <DndContext
+      sensors={sensors}
+      collisionDetection={treeCollisionDetection}
+      onDragEnd={({ active, over }) => {
+        if (over?.id === "archive") {
+          console.log(active.data.current); // { treeId, id, node, data }
+        }
+      }}
+    >
+      <Tree data={treeA} externalDndContext>{Node}</Tree>
+      <Tree data={treeB} externalDndContext>{Node}</Tree>
+    </DndContext>
+  );
+}
+```
+
+When `externalDndContext` is enabled, the parent `<DndContext>` owns `sensors`, `accessibility`, `collisionDetection`, and drag-handle `touch-action` styles (`manipulation` for `TouchSensor`, `none` for `PointerSensor`). Dropping items from one `<Tree>` into another `<Tree>` is handled by your parent `onDragEnd`; each tree's own `onMove` fires only for reorders within that tree. In monorepos or linked-package setups, ensure both your app and react-arborist resolve a single copy of `@dnd-kit/core` so they share one React context.
 
 Drag and drop is pointer-only. The default sensors deliberately exclude `@dnd-kit`'s `KeyboardSensor`, since it starts a drag on Space or Enter, which the tree uses to select, toggle, and rename; passing `KeyboardSensor` or other non-pointer sensors via `sensors` is not supported because drop targeting requires live pointer coordinates (`useSensors()` erases sensor types, so TypeScript does not flag `KeyboardSensor` at compile time).
 
@@ -507,9 +539,9 @@ v5 also drops the native HTML5 drag-and-drop capabilities that depended on `reac
 
 - dragging rows onto the host app's `react-dnd` targets, and dropping the app's `react-dnd` items into the tree
 - OS file drops, dragging out to other apps or windows, and iframe setups via `dndRootElement`
-- `dragType`: with each tree owning a private `DndContext`, no external target can read the drag data, so the prop did nothing. It is removed rather than left as a label; [#396](https://github.com/jameskerr/react-arborist/issues/396) can bring a replacement back if a shared context arrives.
+- `dragType`: with each tree owning a private `DndContext`, no external target needed a react-dnd type string, so `dragType` was removed. Use `externalDndContext` and inspect `active.data.current` (`id`, `node`, `data`, `treeId`) inside a parent `<DndContext>` instead.
 
-Coordinating several trees in a shared `<DndContext>` is tracked in [#396](https://github.com/jameskerr/react-arborist/issues/396).
+To coordinate several trees or external droppables inside one `<DndContext>`, see [Drag context](#drag-context).
 
 ## Row Component Props
 

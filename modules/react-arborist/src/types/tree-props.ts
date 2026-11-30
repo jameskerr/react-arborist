@@ -86,6 +86,10 @@ export interface TreeProps<T> {
   sensors?: SensorDescriptor<SensorOptions>[];
   /** Custom @dnd-kit screen-reader instructions and announcements. Defaults to pointer-only instructions and node names. */
   accessibility?: DndContextProps["accessibility"];
+  /** Opt into an ancestor @dnd-kit <DndContext> instead of creating one per tree.
+   * Configure sensors, accessibility, collisionDetection (e.g. treeCollisionDetection),
+   * and drag-handle touch-action on the parent context. */
+  externalDndContext?: boolean;
 
   /* Custom react-window outer/inner elements */
   outerElementType?: ReactWindowCommonProps["outerElementType"];

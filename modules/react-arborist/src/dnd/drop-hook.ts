@@ -1,6 +1,7 @@
 import { RefObject } from "react";
 import { useDroppable } from "@dnd-kit/core";
 import type { NodeApi } from "../interfaces/node-api.js";
+import { nodeDndId } from "./dnd-ids.js";
 
 export type DropResult = {
   parentId: string | null;
@@ -11,8 +12,9 @@ export type DropTargetRef = (element: HTMLElement | null) => void;
 
 export function useDropHook<T>(el: RefObject<HTMLElement | null>, node: NodeApi<T>): DropTargetRef {
   const { setNodeRef } = useDroppable({
-    id: node.id,
+    id: nodeDndId(node.tree.dndId, node.id),
     data: {
+      treeId: node.tree.dndId,
       id: node.id,
       node,
       elementRef: el,

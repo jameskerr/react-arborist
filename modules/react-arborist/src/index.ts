@@ -1,5 +1,6 @@
 /* The Public Api */
 export { Tree } from "./components/tree.js";
+export { treeCollisionDetection } from "./components/collision-detection.js";
 export { DropContainer } from "./components/list-outer-element.js";
 export { ListOuterElement } from "./components/list-outer-element.js";
 export { ListInnerElement } from "./components/list-inner-element.js";

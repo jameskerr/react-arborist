@@ -1,8 +1,7 @@
 import { MutableRefObject, useEffect } from "react";
 import { useDroppable } from "@dnd-kit/core";
 import { useTreeApi } from "../context.js";
-
-export const OUTER_DROP_ID = "__REACT_ARBORIST_OUTER_DROP__";
+import { outerDropId } from "./dnd-ids.js";
 
 type Listener<T> = (value: T | null) => void;
 const refListeners = new WeakMap<MutableRefObject<unknown>, Set<Listener<unknown>>>();
@@ -42,15 +41,16 @@ function subscribeRef<T>(ref: MutableRefObject<T | null>, listener: Listener<T>)
 export function useOuterDrop() {
   const tree = useTreeApi();
   const { setNodeRef } = useDroppable({
-    id: OUTER_DROP_ID,
+    id: outerDropId(tree.dndId),
     data: {
+      treeId: tree.dndId,
       isOuterDrop: true,
     },
   });
 
   /* Subscribe to tree.listEl writes so default Fixed/Variable lists, late-mounted
      containers, and custom renderContainers that swap tree.listEl internally all
-     keep OUTER_DROP_ID registered on the live DOM node. */
+     keep the outer droppable registered on the live DOM node. */
   useEffect(() => {
     const ref = tree.listEl;
     setNodeRef(ref.current);

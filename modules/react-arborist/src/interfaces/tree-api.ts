@@ -56,6 +56,7 @@ export class TreeApi<T> {
     public props: TreeProps<T>,
     public list: MutableRefObject<FixedSizeList | VariableSizeList | null>,
     public listEl: MutableRefObject<HTMLDivElement | null>,
+    public readonly dndId: string = "",
   ) {
     /* Changes here must also be made in update() */
     this.root = createRoot<T>(this);
