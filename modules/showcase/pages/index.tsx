@@ -75,6 +75,19 @@ const Home: NextPage = () => {
               <Link href="/budget">View Demo</Link>
             </div>
           </Link>
+
+          <Link href="/shared-dnd-context" legacyBehavior>
+            <div className={styles.demoCard}>
+              <div className={`${styles.demoCardImage} cities`}></div>
+              <b>External DndContext</b>
+              <h2>Shared Drag Context</h2>
+              <p>
+                Two trees with overlapping node IDs and an external drop zone share a single
+                @dnd-kit DndContext.
+              </p>
+              <Link href="/shared-dnd-context">View Demo</Link>
+            </div>
+          </Link>
         </div>
       </main>
     </div>
