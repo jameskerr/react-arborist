@@ -53,6 +53,8 @@ export class TreeApi<T> {
   private typeaheadTimeout: ReturnType<typeof setTimeout> | null = null;
   /* Notified when redrawList() invalidates the row heights. */
   private redrawListeners = new Set<() => void>();
+  /** @internal How many times redrawList() has run. */
+  redrawCount = 0;
   /* The tree element's measured height, when the height prop is a CSS value
      the browser has to resolve. Written by the default container's layout
      effect and resize observer, never during render. */
@@ -135,7 +137,7 @@ export class TreeApi<T> {
     return resolveTreeHeight({
       height: this.props.height,
       maxHeight: this.props.maxHeight,
-      contentHeight: this.contentHeight,
+      contentHeight: () => this.contentHeight,
       measured: this.measuredHeight,
     });
   }
@@ -206,6 +208,7 @@ export class TreeApi<T> {
     if (list && "resetAfterIndex" in list) {
       list.resetAfterIndex(Math.max(0, afterIndex));
     }
+    this.redrawCount += 1;
     this.redrawListeners.forEach((listener) => listener());
   };
 

@@ -23,7 +23,9 @@ export type HeightPlan = {
 type Args = {
   height: number | string | undefined | null;
   maxHeight: number | string | undefined | null;
-  contentHeight: number;
+  /* Called only when the tree is sized by its rows: a rowHeight function may
+     read tree.height, which would otherwise recurse into it. */
+  contentHeight: () => number;
   measured: number | null;
 };
 
@@ -46,7 +48,7 @@ export function resolveTreeHeight(args: Args): HeightPlan {
   /* The height the tree asks for, before any cap. Null when only the browser
      can resolve it. */
   const requested = isAuto
-    ? contentHeight
+    ? contentHeight()
     : typeof height === "number"
       ? height
       : height === undefined
@@ -120,9 +122,13 @@ export function useTreeHeight<T>(tree: TreeApi<T>): {
 
   /* A tree sized by its rows has to re-render when the row heights change out
      from under it, which is what redrawList() announces. Nothing else does:
-     redrawList only force-updates the list itself. */
-  useEffect(() => {
+     redrawList only force-updates the list itself. Rows' layout effects run
+     before this one, so a redraw from a row's mount is caught by comparing
+     against the count this render saw. */
+  const redrawsSeen = tree.redrawCount;
+  useIsomorphicLayoutEffect(() => {
     if (!plan.sizedByContent) return;
+    if (tree.redrawCount !== redrawsSeen) rerender();
     return tree.onRedraw(rerender);
   }, [tree, plan.sizedByContent]);
 
@@ -151,23 +157,34 @@ function isLaidOut(el: HTMLElement) {
   return el.getClientRects().length > 0;
 }
 
-/* CSS keywords that size an element by its content. The tree element's only
-   content is the list, which takes its height from the tree, so measuring
-   would be circular and read 0; "as tall as the content" is what "auto" does. */
-const CONTENT_KEYWORDS = new Set(["auto", "fit-content", "max-content", "min-content"]);
+/* Keywords that leave the height to the content: auto, the content keywords,
+   and the CSS-wide keywords that reset height to auto (height doesn't
+   inherit). The tree element's only content is the list, which takes its
+   height from the tree, so measuring would be circular and read 0. "As tall as
+   the content" is what "auto" does. */
+const AUTO_KEYWORDS = new Set([
+  "auto",
+  "fit-content",
+  "max-content",
+  "min-content",
+  "initial",
+  "unset",
+  "revert",
+  "revert-layer",
+]);
 
 function normalizeHeight(value: number | string | undefined | null) {
   const pixels = asPixels(value);
   if (typeof pixels !== "string") return pixels;
-  return CONTENT_KEYWORDS.has(pixels.toLowerCase()) ? "auto" : pixels;
+  return AUTO_KEYWORDS.has(pixels.toLowerCase()) ? "auto" : pixels;
 }
 
-/* max-height: none, and the content keywords, mean no cap. */
+/* max-height: none, and the keywords above, mean no cap. */
 function normalizeMaxHeight(value: number | string | undefined | null) {
   const pixels = asPixels(value);
   if (typeof pixels !== "string") return pixels;
   const keyword = pixels.toLowerCase();
-  return keyword === "none" || CONTENT_KEYWORDS.has(keyword) ? undefined : pixels;
+  return keyword === "none" || AUTO_KEYWORDS.has(keyword) ? undefined : pixels;
 }
 
 /**

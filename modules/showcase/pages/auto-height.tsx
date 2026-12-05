@@ -169,7 +169,7 @@ export default function AutoHeight() {
       </div>
 
       <h3>Mounted in a hidden tab</h3>
-      <div role="tablist">
+      <div>
         <button data-cy="tab-first" onClick={() => setTab("first")}>
           First
         </button>

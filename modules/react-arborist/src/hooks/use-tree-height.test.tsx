@@ -1,4 +1,4 @@
-import { createRef } from "react";
+import { createRef, useLayoutEffect } from "react";
 import { act, render, screen } from "@testing-library/react";
 import { Tree } from "../components/tree.js";
 import { TreeApi } from "../interfaces/tree-api.js";
@@ -75,7 +75,7 @@ function rowCount() {
 }
 
 describe("resolveTreeHeight", () => {
-  const args = { contentHeight, measured: null, maxHeight: undefined };
+  const args = { contentHeight: () => contentHeight, measured: null, maxHeight: undefined };
 
   test("a numeric height is used as-is, without measuring", () => {
     expect(resolveTreeHeight({ ...args, height: 300, maxHeight: undefined })).toEqual({
@@ -136,7 +136,7 @@ describe("resolveTreeHeight", () => {
     ).toBe(96);
   });
 
-  test.each(["AUTO", "fit-content", "max-content", " min-content "])(
+  test.each(["AUTO", "fit-content", "max-content", " min-content ", "initial", "unset", "revert"])(
     "the content keyword %j sizes the tree by its rows, rather than measuring 0",
     (height) => {
       const plan = resolveTreeHeight({ ...args, height });
@@ -149,7 +149,7 @@ describe("resolveTreeHeight", () => {
     expect(resolveTreeHeight({ ...args, height: "" }).listHeight).toBe(500);
   });
 
-  test.each(["none", "fit-content", ""])("maxHeight %j is no cap", (maxHeight) => {
+  test.each(["none", "fit-content", "", "unset"])("maxHeight %j is no cap", (maxHeight) => {
     const plan = resolveTreeHeight({ ...args, height: undefined, maxHeight });
     expect(plan.cssMaxHeight).toBeUndefined();
     expect(plan.listHeight).toBe(500);
@@ -470,4 +470,41 @@ describe("a tree that measures 0px", () => {
 
     expect(warn).not.toHaveBeenCalled();
   });
+});
+
+test("a rowHeight function may read tree.height on a numeric-height tree (#86)", () => {
+  const ref = createRef<TreeApi<Datum> | undefined>();
+  render(
+    <Tree<Datum> ref={ref} data={data} height={300} rowHeight={(node) => node.tree.height / 10} />,
+  );
+  expect(ref.current?.height).toBe(300);
+  expect(ref.current?.rowHeightAt(0)).toBe(30);
+});
+
+test("a redraw from a row's mount layout effect resizes a tree sized by its rows (#86)", () => {
+  let tall = false;
+  const ref = createRef<TreeApi<Datum> | undefined>();
+  function Row({ node, style }: any) {
+    useLayoutEffect(() => {
+      if (node.rowIndex === 0 && !tall) {
+        tall = true;
+        node.tree.redrawList();
+      }
+    }, []);
+    return <div style={style}>{node.data.name}</div>;
+  }
+  /* With a searchTerm, the provider dispatches nothing on mount that would
+     re-render the container anyway and mask a missed redraw. */
+  render(
+    <Tree<Datum>
+      ref={ref}
+      data={data.slice(0, 3)}
+      searchTerm="node"
+      height="auto"
+      rowHeight={() => (tall ? 48 : 24)}
+    >
+      {Row}
+    </Tree>,
+  );
+  expect(screen.getByRole("tree").style.height).toBe(`${3 * 48}px`);
 });
