@@ -166,6 +166,28 @@ const onMove = ({ dragIds, index }) => {
 
 Pass the destination parent's current child ids in display order (for a root-level move, that's your top-level data's ids). Ids that aren't among them — rows moving in from another parent — don't shift anything.
 
+### Load Children on Demand
+
+To fetch a folder's children when it first opens, control the tree with the _data_ prop. Give each unfetched folder `children: []` so it renders as openable rather than as a leaf, then fetch in `onToggle`, which fires after a node opens or closes by click or keyboard. Open state is kept by id, so the folder stays open when its children arrive.
+
+```jsx
+function App() {
+  const [data, setData] = useState(initialData); // folders start with children: []
+  const tree = useRef();
+
+  const onToggle = async (id) => {
+    const node = tree.current.get(id);
+    if (!node.isOpen || node.data.loaded) return;
+    const children = await fetchChildren(id);
+    setData((data) => replaceNode(data, id, { ...node.data, children, loaded: true }));
+  };
+
+  return <Tree ref={tree} data={data} openByDefault={false} onToggle={onToggle} />;
+}
+```
+
+The `loaded` flag tells an unfetched folder apart from one that was fetched and is empty. The [showcase demo](modules/showcase/pages/lazy-load.tsx) adds a loading indicator and guards against fetching twice.
+
 ### Tree Filtering
 
 Providing a non-empty _searchTerm_ will only show nodes that match. If a child matches, all its parents are shown too, so the tree keeps its structure. Internal nodes are opened when filtering. You can provide your own _searchMatch_ function, or use the default, which searches a node's own data, excluding its children. The default is deliberately loose: it JSON-stringifies the data's values and looks for the term anywhere in the result, so a term can also hit the keys of a nested object. Pass _searchMatch_ when you want to match specific fields.
