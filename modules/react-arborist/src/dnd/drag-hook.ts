@@ -29,10 +29,10 @@ export type DragHook = {
 export function useDragHook<T>(node: NodeApi<T>): DragHook {
   const tree = useTreeApi<T>();
   const isEnabled = canDragNode(node);
-  const usesDefaultSensors = !tree.props.sensors && !tree.props.externalDndContext;
+  const usesDefaultSensors = !tree.props.sensors && !tree.usesExternalDndContext;
 
   const { attributes, listeners, setNodeRef, setActivatorNodeRef } = useDraggable({
-    id: nodeDndId(tree.dndId, node.id),
+    id: nodeDndId(tree.dndId, node.id, tree.usesExternalDndContext),
     disabled: !isEnabled,
     data: {
       treeId: tree.dndId,

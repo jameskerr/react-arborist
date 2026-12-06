@@ -59,14 +59,19 @@ export class TreeApi<T> {
      the browser has to resolve. Written by the default container's layout
      effect and resize observer, never during render. */
   private measuredHeight: number | null = null;
+  /** Whether this tree participates in an ancestor DndContext rather than
+   * mounting its own. Latched once at construction so toggling the prop later
+   * cannot unmount the tree mid-session. */
+  public readonly usesExternalDndContext: boolean;
 
   constructor(
     public store: Store<RootState, Actions>,
     public props: TreeProps<T>,
     public list: MutableRefObject<FixedSizeList | VariableSizeList | null>,
     public listEl: MutableRefObject<HTMLDivElement | null>,
-    public readonly dndId: string = "",
+    public readonly dndId: string,
   ) {
+    this.usesExternalDndContext = Boolean(props.externalDndContext);
     /* Changes here must also be made in update() */
     this.root = createRoot<T>(this);
     const { list: visibleNodes, matchCount } = createList<T>(this);

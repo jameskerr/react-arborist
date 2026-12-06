@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import {
   DndContext,
   DragEndEvent,
@@ -14,7 +14,7 @@ import {
   MoveHandler,
   NodeRendererProps,
   Tree,
-  TreeApi,
+  treeAccessibility,
   treeCollisionDetection,
 } from "react-arborist";
 import styles from "../styles/shared-dnd-context.module.css";
@@ -49,9 +49,6 @@ export default function SharedDndContextDemo() {
   const [sprint, setSprint] = useState(initialSprint);
   const [archived, setArchived] = useState<ArchivedItem[]>([]);
 
-  const backlogRef = useRef<TreeApi<TaskItem> | undefined>();
-  const sprintRef = useRef<TreeApi<TaskItem> | undefined>();
-
   const sensors = useSensors(
     useSensor(MouseSensor, MOUSE_SENSOR_OPTIONS),
     useSensor(TouchSensor, TOUCH_SENSOR_OPTIONS),
@@ -73,10 +70,10 @@ export default function SharedDndContextDemo() {
     if (!activeData?.id || !activeData.data) return;
 
     const { treeId, id, data } = activeData;
-    if (treeId && treeId === backlogRef.current?.dndId) {
+    if (treeId === "backlog") {
       setBacklog((prev) => removeItem(prev, id));
       setArchived((prev) => [...prev, { source: "Backlog", id, name: data.name }]);
-    } else if (treeId && treeId === sprintRef.current?.dndId) {
+    } else if (treeId === "sprint") {
       setSprint((prev) => removeItem(prev, id));
       setArchived((prev) => [...prev, { source: "Sprint", id, name: data.name }]);
     }
@@ -89,12 +86,16 @@ export default function SharedDndContextDemo() {
         Two independent trees with overlapping node IDs (<code>&quot;1&quot;</code>,{" "}
         <code>&quot;2&quot;</code>, <code>&quot;3&quot;</code>) and an external droppable zone share
         a single parent{" "}
-        <code>&lt;DndContext collisionDetection=&#123;treeCollisionDetection&#125;&gt;</code>. Each
-        tree sets <code>externalDndContext</code>.
+        <code>
+          &lt;DndContext collisionDetection=&#123;treeCollisionDetection&#125;
+          accessibility=&#123;treeAccessibility&#125;&gt;
+        </code>
+        . Each tree sets <code>externalDndContext</code> and a readable <code>dndId</code>.
       </p>
 
       <DndContext
         sensors={sensors}
+        accessibility={treeAccessibility}
         collisionDetection={treeCollisionDetection}
         onDragEnd={handleDragEnd}
       >
@@ -102,7 +103,7 @@ export default function SharedDndContextDemo() {
           <div className={styles.panel} data-testid="backlog-panel">
             <h2>Backlog</h2>
             <Tree
-              ref={backlogRef}
+              dndId="backlog"
               data={backlog}
               onMove={onMoveBacklog}
               externalDndContext
@@ -119,7 +120,7 @@ export default function SharedDndContextDemo() {
           <div className={styles.panel} data-testid="sprint-panel">
             <h2>Sprint</h2>
             <Tree
-              ref={sprintRef}
+              dndId="sprint"
               data={sprint}
               onMove={onMoveSprint}
               externalDndContext

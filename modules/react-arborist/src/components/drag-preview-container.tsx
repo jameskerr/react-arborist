@@ -8,7 +8,7 @@ export function DragPreviewContainer() {
   const tree = useTreeApi();
   const nodes = useNodesContext();
   const { active } = useDndContext();
-  const id = active ? parseNodeDndId(tree.dndId, active.id) : null;
+  const id = active ? parseNodeDndId(tree.dndId, active.id, tree.usesExternalDndContext) : null;
   const selected = nodes.drag.selectedIds;
   const dragIds = useMemo(() => (selected.length > 0 ? selected : id ? [id] : []), [selected, id]);
 

@@ -411,6 +411,7 @@ interface TreeProps<T> {
   sensors?: SensorDescriptor<SensorOptions>[];
   accessibility?: DndContextProps["accessibility"];
   externalDndContext?: boolean;
+  dndId?: string;
 }
 ```
 
@@ -451,11 +452,11 @@ react-arborist uses `@dnd-kit` for drag and drop:
 
 By default, each `<Tree>` creates and owns its own `<DndContext>`, so multiple standalone trees work side by side without conflicts.
 
-To coordinate several trees together, or drag tree items onto external `@dnd-kit` droppables inside one parent `<DndContext>`, pass `externalDndContext` to each `<Tree>` and pass `treeCollisionDetection` to the parent `<DndContext>`. Each tree namespaces its draggable and droppable IDs internally and filters events and drag overlays to its own nodes, while exposing `{ id, node, data, treeId }` on `active.data.current` for your parent `onDragEnd` handler:
+To coordinate several trees together, or drag tree items onto external `@dnd-kit` droppables inside one parent `<DndContext>`, pass `externalDndContext` (and an optional `dndId` for readable tree identifiers) to each `<Tree>`, and pass `treeCollisionDetection` and `treeAccessibility` to the parent `<DndContext>`. Each tree namespaces its draggable and droppable IDs internally and filters events and drag overlays to its own nodes, while exposing `{ id, node, data, treeId }` on `active.data.current` (`treeId` matches `dndId`, or `treeRef.current.dndId` when `dndId` is omitted):
 
 ```tsx
 import { DndContext, MouseSensor, TouchSensor, useSensor, useSensors } from "@dnd-kit/core";
-import { Tree, treeCollisionDetection } from "react-arborist";
+import { Tree, treeAccessibility, treeCollisionDetection } from "react-arborist";
 
 function App() {
   const sensors = useSensors(
@@ -466,21 +467,27 @@ function App() {
   return (
     <DndContext
       sensors={sensors}
+      accessibility={treeAccessibility}
       collisionDetection={treeCollisionDetection}
       onDragEnd={({ active, over }) => {
         if (over?.id === "archive") {
-          console.log(active.data.current); // { treeId, id, node, data }
+          const { treeId, id, data } = active.data.current ?? {};
+          console.log(treeId, id, data); // e.g. "backlog", "1", {...}
         }
       }}
     >
-      <Tree data={treeA} externalDndContext>{Node}</Tree>
-      <Tree data={treeB} externalDndContext>{Node}</Tree>
+      <Tree dndId="backlog" data={treeA} externalDndContext>
+        {Node}
+      </Tree>
+      <Tree dndId="sprint" data={treeB} externalDndContext>
+        {Node}
+      </Tree>
     </DndContext>
   );
 }
 ```
 
-When `externalDndContext` is enabled, the parent `<DndContext>` owns `sensors`, `accessibility`, `collisionDetection`, and drag-handle `touch-action` styles (`manipulation` for `TouchSensor`, `none` for `PointerSensor`). Dropping items from one `<Tree>` into another `<Tree>` is handled by your parent `onDragEnd`; each tree's own `onMove` fires only for reorders within that tree. In monorepos or linked-package setups, ensure both your app and react-arborist resolve a single copy of `@dnd-kit/core` so they share one React context.
+When `externalDndContext` is enabled, the parent `<DndContext>` owns `sensors`, `accessibility`, `collisionDetection`, and drag-handle `touch-action` styles (`manipulation` for `TouchSensor`, `none` for `PointerSensor`). Passing `accessibility={treeAccessibility}` keeps screen-reader announcements reading node names (`data.name` or `node.id`) instead of internal prefixed IDs; if you write custom parent announcements, read `active.data.current` (`id`, `data`, `node`). `externalDndContext` and `dndId` are read on mount and changing them later has no effect (pass a different React `key` if you need to switch modes). Dropping items from one `<Tree>` into another `<Tree>` is handled by your parent `onDragEnd`; each tree's own `onMove` fires only for reorders within that tree. In monorepos or linked-package setups, ensure both your app and react-arborist resolve a single copy of `@dnd-kit/core` so they share one React context.
 
 Drag and drop is pointer-only. The default sensors deliberately exclude `@dnd-kit`'s `KeyboardSensor`, since it starts a drag on Space or Enter, which the tree uses to select, toggle, and rename; passing `KeyboardSensor` or other non-pointer sensors via `sensors` is not supported because drop targeting requires live pointer coordinates (`useSensors()` erases sensor types, so TypeScript does not flag `KeyboardSensor` at compile time).
 

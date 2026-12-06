@@ -17,11 +17,14 @@ import {
 } from "@dnd-kit/core";
 import type {
   Activators,
+  Active,
   DragEndEvent,
+  Over,
   SensorInstance,
   SensorOptions,
   SensorProps,
 } from "@dnd-kit/core";
+import { treeAccessibility } from "../components/accessibility.js";
 import { treeCollisionDetection } from "../components/collision-detection.js";
 import { DefaultContainer } from "../components/default-container.js";
 import { RowContainer } from "../components/row-container.js";
@@ -490,9 +493,9 @@ describe("DndProvider / DndContext integration", () => {
   });
 
   describe("treeCollisionDetection", () => {
-    const outer1 = outerDropId("tree-1");
-    const row1 = nodeDndId("tree-1", "node-1");
-    const row0 = nodeDndId("tree-1", "node-0");
+    const outer1 = outerDropId("tree-1", true);
+    const row1 = nodeDndId("tree-1", "node-1", true);
+    const row0 = nodeDndId("tree-1", "node-0", true);
 
     test("prefers row droppable collisions over outer container droppable", () => {
       const mockContainers = [
@@ -660,8 +663,8 @@ describe("DndProvider / DndContext integration", () => {
     });
 
     test("clips Tree A overscan row while resolving Tree B row inside a shared DndContext", () => {
-      const outer2 = outerDropId("tree-2");
-      const tree2Row = nodeDndId("tree-2", "node-1");
+      const outer2 = outerDropId("tree-2", true);
+      const tree2Row = nodeDndId("tree-2", "node-1", true);
       const droppableRects = new Map([
         [outer1, { top: 0, left: 0, right: 200, bottom: 100, width: 200, height: 100 }],
         // Overscan row extends past Tree A's bottom into Tree B's region.
@@ -755,6 +758,79 @@ describe("DndProvider / DndContext integration", () => {
       });
 
       expect(collisions.map((c) => c.id)).toEqual(["archive"]);
+    });
+
+    test("puts tree rows and outer drop ahead of overlapping external droppables", () => {
+      const droppableRects = new Map([
+        ["panel", { top: 0, left: 0, right: 300, bottom: 500, width: 300, height: 500 }],
+        [outer1, { top: 20, left: 20, right: 220, bottom: 420, width: 200, height: 400 }],
+        [row1, { top: 20, left: 20, right: 220, bottom: 60, width: 200, height: 40 }],
+        ["badge", { top: 25, left: 180, right: 210, bottom: 50, width: 30, height: 25 }],
+      ]);
+      const containers = [
+        {
+          id: "panel",
+          key: "panel",
+          data: { current: {} },
+          disabled: false,
+          node: { current: null },
+          rect: { current: null },
+        },
+        {
+          id: "badge",
+          key: "badge",
+          data: { current: {} },
+          disabled: false,
+          node: { current: null },
+          rect: { current: null },
+        },
+        {
+          id: outer1,
+          key: outer1,
+          data: { current: { treeId: "tree-1", isOuterDrop: true } },
+          disabled: false,
+          node: { current: null },
+          rect: { current: null },
+        },
+        {
+          id: row1,
+          key: row1,
+          data: { current: { treeId: "tree-1" } },
+          disabled: false,
+          node: { current: null },
+          rect: { current: null },
+        },
+      ] as any;
+
+      // Over empty list space inside a wrapping parent panel droppable: outer1 wins over panel
+      const overEmptyList = treeCollisionDetection({
+        active: null as any,
+        collisionRect: null as any,
+        droppableContainers: containers,
+        droppableRects: droppableRects as any,
+        pointerCoordinates: { x: 100, y: 150 },
+      });
+      expect(overEmptyList.map((c) => c.id)).toEqual([outer1, "panel"]);
+
+      // Over a row that overlaps a small external droppable inside the wrapping panel: row1 wins first
+      const overRow = treeCollisionDetection({
+        active: null as any,
+        collisionRect: null as any,
+        droppableContainers: containers,
+        droppableRects: droppableRects as any,
+        pointerCoordinates: { x: 190, y: 35 },
+      });
+      expect(overRow.map((c) => c.id)).toEqual([row1, "badge", "panel"]);
+
+      // Outside the tree bounds but still inside the wrapping panel: panel wins
+      const overPanelOnly = treeCollisionDetection({
+        active: null as any,
+        collisionRect: null as any,
+        droppableContainers: containers,
+        droppableRects: droppableRects as any,
+        pointerCoordinates: { x: 260, y: 450 },
+      });
+      expect(overPanelOnly.map((c) => c.id)).toEqual(["panel"]);
     });
   });
 
@@ -980,7 +1056,8 @@ describe("DndProvider / DndContext integration", () => {
       const { droppableContainers } = useDndContext();
       const [variant, setVariant] = useState(0);
       swapCustomElement = () => setVariant((v) => v + 1);
-      registeredOuterNode = droppableContainers.get(outerDropId(tree.dndId))?.node.current ?? null;
+      registeredOuterNode =
+        droppableContainers.get(outerDropId(tree.dndId, false))?.node.current ?? null;
       return (
         <div key={variant} role="tree" data-testid={`custom-list-${variant}`} ref={tree.listEl}>
           {tree.visibleNodes.map((n, index) => (
@@ -1612,5 +1689,184 @@ describe("DndProvider / DndContext integration", () => {
     });
 
     expect(moveSpy).toHaveBeenCalledWith(expect.objectContaining({ dragIds: ["item-0"] }));
+  });
+
+  test("standalone mode passes plain node IDs to user-supplied accessibility announcements", async () => {
+    const onDragStart = jest.fn(({ active }: { active: Active }) => `Picked ${active.id}`);
+    const onDragOver = jest.fn(
+      ({ active, over }: { active: Active; over: Over | null }) =>
+        `Over ${active.id} -> ${over?.id ?? "none"}`,
+    );
+    const onDragEnd = jest.fn(
+      ({ active, over }: { active: Active; over: Over | null }) =>
+        `End ${active.id} -> ${over?.id ?? "none"}`,
+    );
+
+    const treeRef = createRef<TreeApi<Datum> | undefined>();
+    render(
+      <Tree<Datum>
+        ref={treeRef}
+        data={data}
+        rowHeight={24}
+        accessibility={{
+          announcements: { onDragStart, onDragOver, onDragEnd, onDragCancel: jest.fn() },
+        }}
+      >
+        {Node}
+      </Tree>,
+    );
+
+    treeRef.current!.listEl.current!.getBoundingClientRect = () =>
+      ({ top: 0, bottom: 48, left: 0, right: 200, width: 200, height: 48, x: 0, y: 0 }) as DOMRect;
+    screen.getByText("Root").closest("[role=treeitem]")!.getBoundingClientRect = () =>
+      ({ top: 0, bottom: 24, left: 0, right: 200, width: 200, height: 24, x: 0, y: 0 }) as DOMRect;
+    screen.getByText("Child A").closest("[role=treeitem]")!.getBoundingClientRect = () =>
+      ({
+        top: 24,
+        bottom: 48,
+        left: 0,
+        right: 200,
+        width: 200,
+        height: 24,
+        x: 0,
+        y: 24,
+      }) as DOMRect;
+
+    fireEvent.mouseDown(screen.getByText("Root"), { clientX: 10, clientY: 10, button: 0 });
+    await act(async () => {
+      fireEvent.mouseMove(document, { clientX: 10, clientY: 16 });
+    });
+    await act(async () => {
+      fireEvent.mouseMove(document, { clientX: 10, clientY: 36 });
+    });
+    await act(async () => {
+      fireEvent.mouseUp(document, { clientX: 10, clientY: 36 });
+    });
+
+    expect(onDragStart).toHaveBeenCalledWith(
+      expect.objectContaining({ active: expect.objectContaining({ id: "1" }) }),
+    );
+    expect(onDragOver).toHaveBeenCalledWith(
+      expect.objectContaining({
+        active: expect.objectContaining({ id: "1" }),
+        over: expect.objectContaining({ id: "2" }),
+      }),
+    );
+    expect(onDragEnd).toHaveBeenCalledWith(
+      expect.objectContaining({
+        active: expect.objectContaining({ id: "1" }),
+        over: expect.objectContaining({ id: "2" }),
+      }),
+    );
+  });
+
+  test("treeAccessibility announces node names, stripped unmounted IDs, outer drops, and external items", () => {
+    const announcements = treeAccessibility.announcements!;
+    const mountedNode = {
+      id: nodeDndId("backlog", "1", true),
+      data: { current: { treeId: "backlog", id: "1", data: { id: "1", name: "Audit focus" } } },
+    } as unknown as Active;
+    const targetNode = {
+      id: nodeDndId("backlog", "2", true),
+      data: { current: { treeId: "backlog", id: "2", data: { id: "2", name: "Publish notes" } } },
+    } as unknown as Over;
+    const outerTarget = {
+      id: outerDropId("backlog", true),
+      data: { current: { treeId: "backlog", isOuterDrop: true } },
+    } as unknown as Over;
+    const unmountedNode = {
+      id: nodeDndId("backlog", "item-15", true),
+      data: { current: undefined },
+    } as unknown as Active;
+    const externalArchive = {
+      id: "archive",
+      data: { current: {} },
+    } as unknown as Over;
+
+    expect(announcements.onDragStart({ active: mountedNode })).toBe("Picked up Audit focus.");
+    expect(announcements.onDragOver({ active: mountedNode, over: targetNode })).toBe(
+      "Audit focus moved over Publish notes.",
+    );
+    expect(announcements.onDragOver({ active: mountedNode, over: outerTarget })).toBe(
+      "Audit focus moved over the end of the list.",
+    );
+    expect(announcements.onDragEnd({ active: mountedNode, over: externalArchive })).toBe(
+      "Dropped Audit focus at archive.",
+    );
+    expect(announcements.onDragCancel({ active: unmountedNode, over: null })).toBe(
+      "Cancelled dragging item-15.",
+    );
+  });
+
+  test("dndId sets tree.dndId and active.data.current.treeId", async () => {
+    const onParentDragEnd = jest.fn();
+    const treeRef = createRef<TreeApi<Datum> | undefined>();
+
+    function App() {
+      const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 5 } }));
+      return (
+        <DndContext
+          sensors={sensors}
+          accessibility={treeAccessibility}
+          collisionDetection={treeCollisionDetection}
+          onDragEnd={onParentDragEnd}
+        >
+          <Tree<Datum> ref={treeRef} data={data} rowHeight={24} dndId="backlog" externalDndContext>
+            {Node}
+          </Tree>
+        </DndContext>
+      );
+    }
+
+    render(<App />);
+    expect(treeRef.current!.dndId).toBe("backlog");
+
+    fireEvent.mouseDown(screen.getByText("Root"), { clientX: 10, clientY: 10, button: 0 });
+    await act(async () => {
+      fireEvent.mouseMove(document, { clientX: 10, clientY: 18 });
+    });
+
+    expect(screen.getByRole("status").textContent).toBe("Picked up Root.");
+
+    await act(async () => {
+      fireEvent.mouseUp(document, { clientX: 10, clientY: 18 });
+    });
+
+    expect(onParentDragEnd).toHaveBeenCalledTimes(1);
+    const event = onParentDragEnd.mock.calls[0][0] as DragEndEvent;
+    expect(event.active.data.current).toEqual(
+      expect.objectContaining({
+        treeId: "backlog",
+        id: "1",
+      }),
+    );
+  });
+
+  test("changing externalDndContext after mount keeps the tree mounted", async () => {
+    const treeRef = createRef<TreeApi<Datum> | undefined>();
+    const { rerender } = render(
+      <DndContext>
+        <Tree<Datum> ref={treeRef} data={data} rowHeight={24} externalDndContext>
+          {Node}
+        </Tree>
+      </DndContext>,
+    );
+
+    const initialListEl = treeRef.current!.listEl.current;
+    expect(initialListEl).not.toBeNull();
+    expect(treeRef.current!.usesExternalDndContext).toBe(true);
+
+    await act(async () => {
+      rerender(
+        <DndContext>
+          <Tree<Datum> ref={treeRef} data={data} rowHeight={24} externalDndContext={false}>
+            {Node}
+          </Tree>
+        </DndContext>,
+      );
+    });
+
+    expect(treeRef.current!.listEl.current).toBe(initialListEl);
+    expect(treeRef.current!.usesExternalDndContext).toBe(true);
   });
 });

@@ -23,8 +23,8 @@ function isInside(rect: ClientRect, point: XYCoord) {
 }
 
 /** Collision detection for react-arborist: prefers each tree's row droppables over
- * its outer list droppable, clips rows to that tree's visible list rect, and
- * leaves non-tree droppables in a shared DndContext untouched. */
+ * its outer list droppable, prioritizes tree droppables over overlapping external
+ * droppables, and clips rows to each tree's visible list rect. */
 export const treeCollisionDetection: CollisionDetection = (args) => {
   const collisions = pointerWithin(args);
   if (collisions.length === 0) return [];
@@ -61,12 +61,22 @@ export const treeCollisionDetection: CollisionDetection = (args) => {
     }
   }
 
-  return clipped.filter((c) => {
+  /* Keep tree droppables ahead of overlapping external droppables (such as a
+     parent container panel or an adjacent drop widget), with rows before each
+     tree's outer fallback, so outer droppables never steal drops inside a tree. */
+  const treeRows: typeof clipped = [];
+  const treeOuters: typeof clipped = [];
+  const external: typeof clipped = [];
+  for (const c of clipped) {
     const data = containerData(containerById.get(c.id));
-    return !(
-      data?.isOuterDrop &&
-      data.treeId !== undefined &&
-      treesWithRowCollision.has(data.treeId)
-    );
-  });
+    if (data?.treeId !== undefined && data.isOuterDrop) {
+      if (!treesWithRowCollision.has(data.treeId)) treeOuters.push(c);
+    } else if (data?.treeId !== undefined) {
+      treeRows.push(c);
+    } else {
+      external.push(c);
+    }
+  }
+
+  return [...treeRows, ...treeOuters, ...external];
 };

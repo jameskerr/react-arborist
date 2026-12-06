@@ -12,7 +12,7 @@ export type DropTargetRef = (element: HTMLElement | null) => void;
 
 export function useDropHook<T>(el: RefObject<HTMLElement | null>, node: NodeApi<T>): DropTargetRef {
   const { setNodeRef } = useDroppable({
-    id: nodeDndId(node.tree.dndId, node.id),
+    id: nodeDndId(node.tree.dndId, node.id, node.tree.usesExternalDndContext),
     data: {
       treeId: node.tree.dndId,
       id: node.id,

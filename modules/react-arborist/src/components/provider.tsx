@@ -63,8 +63,8 @@ const TOUCH_SENSOR_OPTIONS = {
    of which fits a pointer-only tree. Use the node's data.name (what the default
    renderer shows) and fall back to the id for custom data shapes. */
 function nodeName<T>(tree: TreeApi<T>, id: UniqueIdentifier): string {
-  if (isOuterDropId(tree.dndId, id)) return "the end of the list";
-  const key = parseNodeDndId(tree.dndId, id) ?? String(id);
+  if (isOuterDropId(tree.dndId, id, tree.usesExternalDndContext)) return "the end of the list";
+  const key = parseNodeDndId(tree.dndId, id, tree.usesExternalDndContext) ?? String(id);
   const data = tree.get(key)?.data;
   if (data && typeof data === "object" && "name" in data) {
     const name = data.name;
@@ -241,7 +241,8 @@ export function TreeProvider<T>({ treeProps, imperativeHandle, children }: Props
     store.current.getState,
   );
 
-  const dndId = useId();
+  const reactId = useId();
+  const dndId = useRef(stableTreeProps.dndId || reactId).current;
 
   /* The tree api object is stable. */
   const api = useMemo(() => {
@@ -306,7 +307,7 @@ export function TreeProvider<T>({ treeProps, imperativeHandle, children }: Props
       <DataUpdatesContext.Provider value={updateCount.current}>
         <NodesContext.Provider value={state.nodes}>
           <DndContext.Provider value={state.dnd}>
-            {stableTreeProps.externalDndContext ? (
+            {api.usesExternalDndContext ? (
               <ExternalDndMonitor
                 onDragStart={onDragStart}
                 onDragMove={onDragMove}
@@ -318,7 +319,7 @@ export function TreeProvider<T>({ treeProps, imperativeHandle, children }: Props
               </ExternalDndMonitor>
             ) : (
               <StandaloneDndContext
-                dndId={dndId}
+                dndId={api.dndId}
                 tree={api}
                 treeProps={stableTreeProps}
                 onDragStart={onDragStart}

@@ -41,7 +41,7 @@ function subscribeRef<T>(ref: MutableRefObject<T | null>, listener: Listener<T>)
 export function useOuterDrop() {
   const tree = useTreeApi();
   const { setNodeRef } = useDroppable({
-    id: outerDropId(tree.dndId),
+    id: outerDropId(tree.dndId, tree.usesExternalDndContext),
     data: {
       treeId: tree.dndId,
       isOuterDrop: true,

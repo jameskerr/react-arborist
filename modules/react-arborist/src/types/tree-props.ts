@@ -93,9 +93,14 @@ export interface TreeProps<T> {
   /** Custom @dnd-kit screen-reader instructions and announcements. Defaults to pointer-only instructions and node names. */
   accessibility?: DndContextProps["accessibility"];
   /** Opt into an ancestor @dnd-kit <DndContext> instead of creating one per tree.
-   * Configure sensors, accessibility, collisionDetection (e.g. treeCollisionDetection),
-   * and drag-handle touch-action on the parent context. */
+   * Read on mount; changing it later has no effect (pass a new React key to remount).
+   * Configure sensors, accessibility (e.g. treeAccessibility), collisionDetection
+   * (e.g. treeCollisionDetection), and drag-handle touch-action on the parent context. */
   externalDndContext?: boolean;
+  /** Stable identifier for this tree's drag-and-drop namespace and active.data.current.treeId.
+   * Read on mount; defaults to React's useId(). Pass a readable ID (e.g. "backlog") when
+   * coordinating multiple trees in a shared <DndContext>. */
+  dndId?: string;
 
   /* Custom react-window outer/inner elements */
   outerElementType?: ReactWindowCommonProps["outerElementType"];
