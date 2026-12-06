@@ -579,7 +579,9 @@ export type ContainerProps<T> = {
 };
 ```
 
-The container re-renders whenever the visible nodes change, so it can read `tree.visibleNodes` directly. These exports are building blocks for a custom container:
+The container re-renders whenever the data or the open state changes, so it can read `tree.visibleNodes` directly. The `tree` prop is the same object on every render, so don't wrap the container in `React.memo`: memo would skip those updates. Calling `tree.redrawList()` (for example, when a `rowHeight` function's result changes) doesn't re-render a custom container. If your container lays rows out from `rowHeightAt()` / `rowTopPosition()`, re-render it yourself when row heights change.
+
+These exports are building blocks for a custom container:
 
 | Export              | Use                                                                                                                           |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
@@ -590,15 +592,20 @@ The container re-renders whenever the visible nodes change, so it can read `tree
 
 A container that replaces the list itself takes on what the default does:
 
-- Render a `RowContainer` for each entry in `tree.visibleNodes`, positioned with the `style` you pass. `tree.rowTopPosition(index)` and `tree.rowHeightAt(index)` give a row's offset and height.
+- Render a `RowContainer` for each entry in `tree.visibleNodes`, positioned with the `style` you pass. `tree.rowTopPosition(index)` and `tree.rowHeightAt(index)` give a row's offset and height. `RowContainer` adds the `padding` / `paddingTop` prop to `top` itself. Make the scrolling content tall enough to include `padding` / `paddingTop` / `paddingBottom` as well.
 - Attach `tree.listEl` to the scrolling element. Drops below the last row and `tree.scrollOffset` read from it.
+- Render `<DropContainer />` inside the scrolling element. It draws the line that shows where a dragged row will land. Without it, drops still work but show no line.
+- To clear the selection when empty space is clicked, call `tree.deselectAll()` when a click lands on the scrolling element itself, unless `tree.props.disableDeselectOnClick` is set.
 - For keyboard support, make the element focusable, call `handleTreeKeyDown(e, tree)` on key down, and call `tree.onFocus()` / `tree.onBlur()` when focus enters or leaves it.
-- `tree.scrollTo()`, `tree.scrollToOffset()`, PageUp and PageDown drive a react-window list. If you render one, pass it `ref={tree.list}` and `onItemsRendered={tree.onItemsRendered.bind(tree)}`. Otherwise those do nothing.
+- `tree.scrollTo()`, `tree.scrollToOffset()`, PageUp and PageDown rely on a react-window list. If you render one, pass it `ref={tree.list}` and `onItemsRendered={tree.onItemsRendered.bind(tree)}`. Without one, the two scroll methods do nothing, PageUp moves focus to the first row, and PageDown does nothing.
 
 ```tsx
-import { ContainerProps, RowContainer, handleTreeKeyDown } from "react-arborist";
+import { ContainerProps, DropContainer, RowContainer, handleTreeKeyDown } from "react-arborist";
 
 function SimpleContainer({ tree }: ContainerProps<Data>) {
+  const paddingTop = tree.props.padding ?? tree.props.paddingTop ?? 0;
+  const paddingBottom = tree.props.padding ?? tree.props.paddingBottom ?? 0;
+  const contentHeight = tree.rowTopPosition(tree.visibleNodes.length) + paddingTop + paddingBottom;
   return (
     <div
       role="tree"
@@ -606,6 +613,9 @@ function SimpleContainer({ tree }: ContainerProps<Data>) {
       ref={tree.listEl}
       style={{ position: "relative", height: tree.height, overflow: "auto" }}
       onKeyDown={(e) => handleTreeKeyDown(e, tree)}
+      onClick={(e) => {
+        if (e.currentTarget === e.target && !tree.props.disableDeselectOnClick) tree.deselectAll();
+      }}
       onFocus={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) tree.onFocus();
       }}
@@ -613,7 +623,8 @@ function SimpleContainer({ tree }: ContainerProps<Data>) {
         if (!e.currentTarget.contains(e.relatedTarget)) tree.onBlur();
       }}
     >
-      <div style={{ height: tree.rowTopPosition(tree.visibleNodes.length) }}>
+      <DropContainer />
+      <div style={{ height: contentHeight }}>
         {tree.visibleNodes.map((node, index) => (
           <RowContainer
             key={node.id}
