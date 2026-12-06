@@ -17,9 +17,6 @@ export const actions = {
   close(id: string, filtered: boolean) {
     return { type: "VISIBILITY_CLOSE" as const, id, filtered };
   },
-  toggle(id: string, filtered: boolean) {
-    return { type: "VISIBILITY_TOGGLE" as const, id, filtered };
-  },
   clear(filtered: boolean) {
     return { type: "VISIBILITY_CLEAR" as const, filtered };
   },
@@ -32,9 +29,6 @@ function openMapReducer(state: OpenMap = {}, action: ActionTypes<typeof actions>
     return { ...state, [action.id]: true };
   } else if (action.type === "VISIBILITY_CLOSE") {
     return { ...state, [action.id]: false };
-  } else if (action.type === "VISIBILITY_TOGGLE") {
-    const prev = state[action.id];
-    return { ...state, [action.id]: !prev };
   } else if (action.type === "VISIBILITY_CLEAR") {
     return {};
   } else {

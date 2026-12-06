@@ -549,9 +549,9 @@ export class TreeApi<T> {
     const changeFocus = opts.focus !== false;
     if (changeFocus) this.dispatch(focus(node.id));
     if (node.isSelectable) {
-      this.dispatch(selection.add(node.id));
-      this.dispatch(selection.anchor(node.id));
-      this.dispatch(selection.mostRecent(node.id));
+      const ids = new Set(this.state.nodes.selection.ids);
+      ids.add(node.id);
+      this.dispatch(selection.set({ ids, anchor: node.id, mostRecent: node.id }));
     }
     this.scrollQuietly(node, opts.align);
     if (this.focusedNode && changeFocus) {
@@ -565,13 +565,14 @@ export class TreeApi<T> {
     const id = this.identify(identity);
     this.dispatch(focus(id));
     if (this.get(id)?.isSelectable) {
-      const { anchor, mostRecent } = this.state.nodes.selection;
+      const { anchor, mostRecent, ids: prevIds } = this.state.nodes.selection;
+      const ids = new Set(prevIds);
+      for (const n of this.nodesBetween(anchor, mostRecent)) ids.delete(n.id);
       const selectableNodes = this.filterSelectableNodes(
         this.nodesBetween(anchor, this.identifyNull(id)),
       );
-      this.dispatch(selection.remove(this.nodesBetween(anchor, mostRecent).map((n) => n.id)));
-      this.dispatch(selection.add(selectableNodes.map((n) => n.id)));
-      this.dispatch(selection.mostRecent(id));
+      for (const n of selectableNodes) ids.add(n.id);
+      this.dispatch(selection.set({ ids, anchor, mostRecent: id }));
     }
     this.scrollQuietly(id);
     if (this.focusedNode) safeRun(this.props.onFocus, this.focusedNode);
@@ -636,7 +637,7 @@ export class TreeApi<T> {
   }
 
   get dragNode() {
-    return this.get(this.state.nodes.drag.id);
+    return this.get(this.state.dnd.dragId);
   }
 
   get dragDestinationParent() {
@@ -706,17 +707,45 @@ export class TreeApi<T> {
 
   private applyHover() {
     const pending = this.pendingHover;
-    this.pendingHover = null;
     /* A drag that ends before the frame arrives is handled by cancelHover(). */
     if (!pending) return;
     const { drop, cursor } = pending;
-    if (drop) this.dispatch(dnd.hovering(drop.parentId, drop.index));
-    if (drop && this.canDrop()) {
-      this.dispatch(dnd.setDestination(drop.parentId, drop.index));
-      if (cursor) this.showCursor(cursor);
+    /* Keep pendingHover populated while canDrop() inspects hoverTarget, then
+       clear it before applying a single atomic store update. */
+    let droppable = false;
+    try {
+      droppable = drop ? this.canDrop() : false;
+    } finally {
+      this.pendingHover = null;
+    }
+    if (drop && droppable) {
+      this.dispatch(
+        dnd.setHover({
+          parentId: drop.parentId,
+          index: drop.index,
+          destinationParentId: drop.parentId,
+          destinationIndex: drop.index,
+          ...(cursor ? { cursor } : {}),
+        }),
+      );
+    } else if (drop) {
+      this.dispatch(
+        dnd.setHover({
+          parentId: drop.parentId,
+          index: drop.index,
+          destinationParentId: null,
+          destinationIndex: null,
+          cursor: { type: "none" },
+        }),
+      );
     } else {
-      this.dispatch(dnd.setDestination(null, null));
-      this.hideCursor();
+      this.dispatch(
+        dnd.setHover({
+          destinationParentId: null,
+          destinationIndex: null,
+          cursor: { type: "none" },
+        }),
+      );
     }
   }
 
@@ -733,9 +762,7 @@ export class TreeApi<T> {
      stay highlighted via willReceiveDrop after the pointer left the tree. */
   clearHover() {
     this.cancelHover();
-    this.dispatch(dnd.hovering(null, null));
-    this.dispatch(dnd.setDestination(null, null));
-    this.hideCursor();
+    this.dispatch(dnd.clearHover());
   }
 
   /** True while a matching type-to-find term is accumulating. */
@@ -1022,7 +1049,7 @@ export class TreeApi<T> {
   isDragging(node: Identity | T) {
     const id = this.identifyNull(node);
     if (!id) return false;
-    return this.state.nodes.drag.id === id;
+    return this.state.dnd.dragId === id;
   }
 
   isFocused(id: string) {

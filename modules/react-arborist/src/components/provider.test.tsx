@@ -1,7 +1,7 @@
 import { createRef } from "react";
 import { act, render, screen } from "@testing-library/react";
 import { FixedSizeList, VariableSizeList } from "react-window";
-import { useNodesContext } from "../context.js";
+import { useTreeSelector } from "../state/subscriptions.js";
 import { Tree } from "./tree.js";
 import { TreeProvider } from "./provider.js";
 import { TreeApi } from "../interfaces/tree-api.js";
@@ -125,8 +125,8 @@ test("each TreeProvider gets its own server snapshot", () => {
   const hydrateSnapshot = () => {
     let first: Set<string> | null = null;
     function Probe() {
-      const { selection } = useNodesContext();
-      if (!first) first = selection.ids;
+      const ids = useTreeSelector((s) => s.nodes.selection.ids);
+      if (!first) first = ids;
       return <div />;
     }
     const container = document.createElement("div");

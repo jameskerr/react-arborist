@@ -572,9 +572,14 @@ describe("tree.hover() reaches the store once per animation frame", () => {
     await nextFrame();
     // The first hover is dropped entirely; only the second one reaches the store.
     expect(dispatch.mock.calls.map(([action]) => action)).toEqual([
-      { type: "DND_HOVERING", parentId: "folder2", index: 0 },
-      { type: "DND_DESTINATION", parentId: "folder2", index: 0 },
-      { type: "DND_CURSOR", cursor: { type: "highlight", id: "folder2" } },
+      {
+        type: "DND_SET_HOVER",
+        parentId: "folder2",
+        index: 0,
+        destinationParentId: "folder2",
+        destinationIndex: 0,
+        cursor: { type: "highlight", id: "folder2" },
+      },
     ]);
     expect(api.state.dnd.cursor).toEqual({ type: "highlight", id: "folder2" });
   });
