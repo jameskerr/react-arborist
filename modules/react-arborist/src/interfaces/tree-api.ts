@@ -82,14 +82,19 @@ export class TreeApi<T> {
     this.visibleNodes = visibleNodes;
     this.matchCount = matchCount;
     this.idToIndex = createIndex(this.visibleNodes);
+    /* When the visible nodes change (insert/remove/reorder), cached row sizes
+       belong to the wrong rows. */
+    this.dropRowSizes();
+  }
+
+  /* Variable-height mode renders a VariableSizeList, which caches item
+     measurements by index and never invalidates them on its own; the prefix
+     sum in rowOffsets is a cache too. Fixed-height mode renders a
+     FixedSizeList (no cache, nothing to reset). Callers are about to re-render
+     the list, so pass shouldForceUpdate=false: update() runs during render,
+     where a forceUpdate would warn about setting state mid-render. */
+  private dropRowSizes() {
     this.rowOffsets = null;
-    /* Variable-height mode renders a VariableSizeList, which caches item
-       measurements by index and never invalidates them on its own. When the
-       visible nodes change (insert/remove/reorder), those cached sizes belong
-       to the wrong rows, so drop them. Fixed-height mode renders a
-       FixedSizeList (no cache, nothing to reset). update() runs during render,
-       so pass shouldForceUpdate=false: the in-progress render repaints the list
-       and a forceUpdate here would warn about setting state mid-render. */
     const list = this.list.current;
     if (list && "resetAfterIndex" in list) {
       list.resetAfterIndex(0, false);
@@ -146,6 +151,9 @@ export class TreeApi<T> {
   setMeasuredHeight(height: number | null): boolean {
     if (this.measuredHeight === height) return false;
     this.measuredHeight = height;
+    /* A rowHeight function may read tree.height, the way a userland resize
+       observer feeding the height prop through update() always allowed. */
+    if (typeof this.props.rowHeight === "function") this.dropRowSizes();
     return true;
   }
 

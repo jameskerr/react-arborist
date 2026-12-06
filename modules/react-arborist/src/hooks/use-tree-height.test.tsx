@@ -508,3 +508,24 @@ test("a redraw from a row's mount layout effect resizes a tree sized by its rows
   );
   expect(screen.getByRole("tree").style.height).toBe(`${3 * 48}px`);
 });
+
+test("rows sized from tree.height follow the measurement (#86)", async () => {
+  const ref = createRef<TreeApi<Datum> | undefined>();
+  render(
+    <Tree<Datum>
+      ref={ref}
+      data={data}
+      height="100%"
+      rowHeight={(node) => Math.max(24, node.tree.height / 10)}
+    />,
+  );
+  await resizeTo(300);
+  expect(ref.current?.rowHeightAt(0)).toBe(30);
+  const rowTop = (i: number) => screen.getAllByRole("treeitem")[i].style.top;
+  expect(rowTop(1)).toBe("30px");
+
+  await resizeTo(600);
+
+  expect(ref.current?.rowHeightAt(0)).toBe(60);
+  expect(rowTop(1)).toBe("60px");
+});
