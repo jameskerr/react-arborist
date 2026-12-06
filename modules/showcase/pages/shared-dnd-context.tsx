@@ -34,7 +34,7 @@ const TOUCH_SENSOR_OPTIONS = {
    ID namespacing and event isolation inside one shared <DndContext>. */
 const initialBacklog: TaskItem[] = [
   { id: "1", name: "Audit keyboard focus" },
-  { id: "2", name: "Publish v5.1 notes" },
+  { id: "2", name: "Publish release notes" },
   { id: "3", name: "Triage bug reports" },
 ];
 

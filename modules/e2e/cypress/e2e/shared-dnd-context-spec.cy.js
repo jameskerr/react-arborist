@@ -14,7 +14,7 @@ describe("Shared DndContext Demo", () => {
 
     cy.get("[data-testid=backlog-panel] [role=treeitem]").should(($items) => {
       const names = [...$items].map((el) => el.textContent);
-      expect(names[0]).to.contain("Publish v5.1 notes");
+      expect(names[0]).to.contain("Publish release notes");
       expect(names[1]).to.contain("Triage bug reports");
       expect(names[2]).to.contain("Audit keyboard focus");
     });
@@ -43,12 +43,15 @@ describe("Shared DndContext Demo", () => {
 
   it("drops a tree item onto an external droppable zone", () => {
     dragAndDrop(
-      cy.get("[data-testid=backlog-panel] [role=treeitem]").contains("Publish v5.1 notes"),
+      cy.get("[data-testid=backlog-panel] [role=treeitem]").contains("Publish release notes"),
       cy.get("[data-testid=archive-zone]"),
       { yRatio: 0.5 },
     );
 
-    cy.get("[data-testid=archive-list]").should("contain.text", "Publish v5.1 notes (Backlog #2)");
+    cy.get("[data-testid=archive-list]").should(
+      "contain.text",
+      "Publish release notes (Backlog #2)",
+    );
     cy.get("[data-testid=backlog-panel] [role=treeitem]").should("have.length", 2);
     cy.get("[data-testid=sprint-panel] [role=treeitem]").should("have.length", 3);
   });

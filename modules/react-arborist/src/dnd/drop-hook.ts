@@ -17,6 +17,7 @@ export function useDropHook<T>(el: RefObject<HTMLElement | null>, node: NodeApi<
       treeId: node.tree.dndId,
       id: node.id,
       node,
+      data: node.data,
       elementRef: el,
     },
   });

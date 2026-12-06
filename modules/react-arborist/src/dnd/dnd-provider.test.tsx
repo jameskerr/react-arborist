@@ -1821,15 +1821,37 @@ describe("DndProvider / DndContext integration", () => {
     render(<App />);
     expect(treeRef.current!.dndId).toBe("backlog");
 
+    treeRef.current!.listEl.current!.getBoundingClientRect = () =>
+      ({ top: 0, bottom: 48, left: 0, right: 200, width: 200, height: 48, x: 0, y: 0 }) as DOMRect;
+    screen.getByText("Root").closest("[role=treeitem]")!.getBoundingClientRect = () =>
+      ({ top: 0, bottom: 24, left: 0, right: 200, width: 200, height: 24, x: 0, y: 0 }) as DOMRect;
+    screen.getByText("Child A").closest("[role=treeitem]")!.getBoundingClientRect = () =>
+      ({
+        top: 24,
+        bottom: 48,
+        left: 0,
+        right: 200,
+        width: 200,
+        height: 24,
+        x: 0,
+        y: 24,
+      }) as DOMRect;
+
     fireEvent.mouseDown(screen.getByText("Root"), { clientX: 10, clientY: 10, button: 0 });
     await act(async () => {
       fireEvent.mouseMove(document, { clientX: 10, clientY: 18 });
     });
 
-    expect(screen.getByRole("status").textContent).toBe("Picked up Root.");
+    expect(screen.getByRole("status").textContent).toBe("Root moved over Root.");
 
     await act(async () => {
-      fireEvent.mouseUp(document, { clientX: 10, clientY: 18 });
+      fireEvent.mouseMove(document, { clientX: 10, clientY: 36 });
+    });
+
+    expect(screen.getByRole("status").textContent).toBe("Root moved over Child A.");
+
+    await act(async () => {
+      fireEvent.mouseUp(document, { clientX: 10, clientY: 36 });
     });
 
     expect(onParentDragEnd).toHaveBeenCalledTimes(1);
