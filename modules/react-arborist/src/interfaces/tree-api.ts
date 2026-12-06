@@ -24,7 +24,7 @@ import { createAnimationFrameThrottle } from "../dnd/animation-frame-throttle.js
 import { Store } from "redux";
 import { createList } from "../data/create-list.js";
 import { createIndex } from "../data/create-index.js";
-import { DEFAULT_HEIGHT, HeightPlan, resolveTreeHeight } from "../hooks/use-tree-height.js";
+import { TreeLayout, TreeLayoutHost } from "../layout/tree-layout.js";
 
 const { safeRun } = utils;
 export class TreeApi<T> {
@@ -38,8 +38,6 @@ export class TreeApi<T> {
   visibleStartIndex: number = 0;
   visibleStopIndex: number = 0;
   idToIndex: { [id: string]: number };
-  /* Memoized prefix-sum of row heights; only used for variable heights. */
-  private rowOffsets: number[] | null = null;
   /** The most recent hover, and the throttle that applies it to the store.
    * See hover() for why the two are separate. Shared by every drop target so
    * the last hover of a frame wins, whichever row produced it. */
@@ -51,14 +49,8 @@ export class TreeApi<T> {
   private typeaheadTerm = "";
   private typeaheadMatched = false;
   private typeaheadTimeout: ReturnType<typeof setTimeout> | null = null;
-  /* Notified when redrawList() invalidates the row heights. */
-  private redrawListeners = new Set<() => void>();
-  /** @internal How many times redrawList() has run. */
-  redrawCount = 0;
-  /* The tree element's measured height, when the height prop is a CSS value
-     the browser has to resolve. Written by the default container's layout
-     effect and resize observer, never during render. */
-  private measuredHeight: number | null = null;
+  /** @internal */
+  readonly layout: TreeLayout<T>;
 
   constructor(
     public store: Store<RootState, Actions>,
@@ -67,6 +59,7 @@ export class TreeApi<T> {
     public listEl: MutableRefObject<HTMLDivElement | null>,
   ) {
     /* Changes here must also be made in update() */
+    this.layout = new TreeLayout<T>(createLayoutHost(this));
     this.root = createRoot<T>(this);
     const { list: visibleNodes, matchCount } = createList<T>(this);
     this.visibleNodes = visibleNodes;
@@ -84,21 +77,7 @@ export class TreeApi<T> {
     this.idToIndex = createIndex(this.visibleNodes);
     /* When the visible nodes change (insert/remove/reorder), cached row sizes
        belong to the wrong rows. */
-    this.dropRowSizes();
-  }
-
-  /* Variable-height mode renders a VariableSizeList, which caches item
-     measurements by index and never invalidates them on its own; the prefix
-     sum in rowOffsets is a cache too. Fixed-height mode renders a
-     FixedSizeList (no cache, nothing to reset). Callers are about to re-render
-     the list, so pass shouldForceUpdate=false: update() runs during render,
-     where a forceUpdate would warn about setting state mid-render. */
-  private dropRowSizes() {
-    this.rowOffsets = null;
-    const list = this.list.current;
-    if (list && "resetAfterIndex" in list) {
-      list.resetAfterIndex(0, false);
-    }
+    this.layout.dropRowSizes();
   }
 
   /* Store helpers */
@@ -122,7 +101,7 @@ export class TreeApi<T> {
   /* Tree Props */
 
   get width() {
-    return this.props.width ?? 300;
+    return this.layout.width;
   }
 
   /**
@@ -132,40 +111,26 @@ export class TreeApi<T> {
    * measures nothing, so a CSS value there falls back to 500.
    */
   get height(): number {
-    const plan = this.heightPlan;
-    if (plan.needsMeasure && this.renderContainer !== DefaultContainer) return DEFAULT_HEIGHT;
-    return plan.listHeight;
-  }
-
-  /** @internal How the default container sizes the tree element and its list. */
-  get heightPlan(): HeightPlan {
-    return resolveTreeHeight({
-      height: this.props.height,
-      maxHeight: this.props.maxHeight,
-      contentHeight: () => this.contentHeight,
-      measured: this.measuredHeight,
-    });
-  }
-
-  /** @internal Records a measurement; returns whether it changed. */
-  setMeasuredHeight(height: number | null): boolean {
-    if (this.measuredHeight === height) return false;
-    this.measuredHeight = height;
-    /* A rowHeight function may read tree.height, the way a userland resize
-       observer feeding the height prop through update() always allowed. */
-    if (typeof this.props.rowHeight === "function") this.dropRowSizes();
-    return true;
+    return this.layout.height;
   }
 
   /** The pixel height of every visible row together, padding props included. */
   get contentHeight(): number {
-    const top = this.props.padding ?? this.props.paddingTop ?? 0;
-    const bottom = this.props.padding ?? this.props.paddingBottom ?? 0;
-    return this.rowTopPosition(this.visibleNodes.length) + top + bottom;
+    return this.layout.contentHeight;
+  }
+
+  /** The top padding in pixels applied above the list items. */
+  get paddingTop(): number {
+    return this.layout.paddingTop;
+  }
+
+  /** The bottom padding in pixels applied below the list items. */
+  get paddingBottom(): number {
+    return this.layout.paddingBottom;
   }
 
   get indent() {
-    return this.props.indent ?? 24;
+    return this.layout.indent;
   }
 
   /**
@@ -174,7 +139,7 @@ export class TreeApi<T> {
    * height of a specific row.
    */
   get rowHeight() {
-    return typeof this.props.rowHeight === "number" ? this.props.rowHeight : 24;
+    return this.layout.rowHeight;
   }
 
   /**
@@ -182,65 +147,25 @@ export class TreeApi<T> {
    * given. Falls back to the default height for an out-of-range index so this
    * never feeds an invalid `0` to react-window's `itemSize`.
    */
-  rowHeightAt = (index: number): number => {
-    const rowHeight = this.props.rowHeight;
-    if (typeof rowHeight === "function") {
-      const node = this.at(index);
-      return node ? rowHeight(node) : this.rowHeight;
-    }
-    return rowHeight ?? 24;
-  };
+  rowHeightAt = (index: number): number => this.layout.rowHeightAt(index);
 
   /** The pixel offset of the top of the row at `index` from the top of the list. */
-  rowTopPosition = (index: number): number => {
-    /* Fixed heights: O(1). */
-    if (typeof this.props.rowHeight !== "function") {
-      return index * this.rowHeight;
-    }
-    /* Variable heights: O(1) amortized via a memoized prefix sum. */
-    const offsets = this.getRowOffsets();
-    const clamped = Math.max(0, Math.min(index, offsets.length - 1));
-    return offsets[clamped];
-  };
+  rowTopPosition = (index: number): number => this.layout.rowTopPosition(index);
 
   /**
    * Tell the underlying virtualized list to recompute row heights at and after
    * `index`. Call this if a `rowHeight` function's output changes for reasons
    * the tree can't observe (e.g. external state).
    */
-  redrawList = (afterIndex: number = 0) => {
-    this.rowOffsets = null;
-    /* Only the VariableSizeList (function rowHeight) caches measurements; a
-       FixedSizeList has constant heights and nothing to recompute. */
-    const list = this.list.current;
-    if (list && "resetAfterIndex" in list) {
-      list.resetAfterIndex(Math.max(0, afterIndex));
-    }
-    this.redrawCount += 1;
-    this.redrawListeners.forEach((listener) => listener());
-  };
+  redrawList = (afterIndex: number = 0) => this.layout.redrawList(afterIndex);
 
   /**
    * Subscribe to redrawList(). It force-updates the list alone, so anything
-   * else that renders from the row heights — the container, when the tree is
-   * sized by its content — has to hear about it. Returns an unsubscribe.
+   * else that renders from the row heights - the container, when the tree is
+   * sized by its content - has to hear about it. Returns an unsubscribe.
    */
   onRedraw(listener: () => void) {
-    this.redrawListeners.add(listener);
-    return () => {
-      this.redrawListeners.delete(listener);
-    };
-  }
-
-  /** Lazily-built prefix sum where offsets[i] is the top of row i. */
-  private getRowOffsets(): number[] {
-    if (this.rowOffsets) return this.rowOffsets;
-    const offsets: number[] = [0];
-    for (let i = 0; i < this.visibleNodes.length; i++) {
-      offsets.push(offsets[i] + this.rowHeightAt(i));
-    }
-    this.rowOffsets = offsets;
-    return offsets;
+    return this.layout.onRedraw(listener);
   }
 
   get overscanCount() {
@@ -1077,4 +1002,29 @@ export class TreeApi<T> {
   get renderCursor() {
     return this.props.renderCursor || DefaultCursor;
   }
+}
+
+function createLayoutHost<T>(tree: TreeApi<T>): TreeLayoutHost<T> {
+  return {
+    get props() {
+      return tree.props;
+    },
+    get visibleNodesLength() {
+      return tree.visibleNodes.length;
+    },
+    nodeAt: (index) => tree.at(index),
+    resetListCache: (afterIndex, shouldForceUpdate) => {
+      const list = tree.list.current;
+      if (list && "resetAfterIndex" in list) {
+        if (shouldForceUpdate === undefined) {
+          list.resetAfterIndex(afterIndex);
+        } else {
+          list.resetAfterIndex(afterIndex, shouldForceUpdate);
+        }
+      }
+    },
+    get usesDefaultContainer() {
+      return tree.renderContainer === DefaultContainer;
+    },
+  };
 }
