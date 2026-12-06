@@ -111,7 +111,7 @@ function RowViewInner<T>({
   const rowStyle = useMemo(
     () => ({
       ...style,
-      top: parseFloat(style.top as string) + (tree.props.padding ?? tree.props.paddingTop ?? 0),
+      top: parseFloat(style.top as string) + tree.paddingTop,
       // react-window gives the row width: 100% of the viewport. When a deeply
       // nested (or long) node overflows horizontally, that clips the row's
       // background/selection highlight at the viewport edge. min-width:
@@ -119,7 +119,7 @@ function RowViewInner<T>({
       // the full scrollable width (#10).
       minWidth: "max-content",
     }),
-    [style, tree.props.padding, tree.props.paddingTop],
+    [style, tree.paddingTop],
   );
   const rowAttrs: React.HTMLAttributes<any> = {
     role: "treeitem",

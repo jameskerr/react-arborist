@@ -2,7 +2,7 @@ import { createRef, useLayoutEffect } from "react";
 import { act, render, screen } from "@testing-library/react";
 import { Tree } from "../components/tree.js";
 import { TreeApi } from "../interfaces/tree-api.js";
-import { resolveTreeHeight } from "./use-tree-height.js";
+import { resolveTreeHeight } from "../layout/tree-layout.js";
 
 type Datum = { id: string; name: string };
 
