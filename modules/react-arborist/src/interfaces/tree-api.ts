@@ -24,6 +24,7 @@ import { createAnimationFrameThrottle } from "../dnd/animation-frame-throttle.js
 import { Store } from "redux";
 import { createList } from "../data/create-list.js";
 import { createIndex } from "../data/create-index.js";
+import { DEFAULT_HEIGHT, HeightPlan, resolveTreeHeight } from "../hooks/use-tree-height.js";
 
 const { safeRun } = utils;
 export class TreeApi<T> {
@@ -50,6 +51,14 @@ export class TreeApi<T> {
   private typeaheadTerm = "";
   private typeaheadMatched = false;
   private typeaheadTimeout: ReturnType<typeof setTimeout> | null = null;
+  /* Notified when redrawList() invalidates the row heights. */
+  private redrawListeners = new Set<() => void>();
+  /** @internal How many times redrawList() has run. */
+  redrawCount = 0;
+  /* The tree element's measured height, when the height prop is a CSS value
+     the browser has to resolve. Written by the default container's layout
+     effect and resize observer, never during render. */
+  private measuredHeight: number | null = null;
 
   constructor(
     public store: Store<RootState, Actions>,
@@ -74,14 +83,19 @@ export class TreeApi<T> {
     this.visibleNodes = visibleNodes;
     this.matchCount = matchCount;
     this.idToIndex = createIndex(this.visibleNodes);
+    /* When the visible nodes change (insert/remove/reorder), cached row sizes
+       belong to the wrong rows. */
+    this.dropRowSizes();
+  }
+
+  /* Variable-height mode renders a VariableSizeList, which caches item
+     measurements by index and never invalidates them on its own; the prefix
+     sum in rowOffsets is a cache too. Fixed-height mode renders a
+     FixedSizeList (no cache, nothing to reset). Callers are about to re-render
+     the list, so pass shouldForceUpdate=false: update() runs during render,
+     where a forceUpdate would warn about setting state mid-render. */
+  private dropRowSizes() {
     this.rowOffsets = null;
-    /* Variable-height mode renders a VariableSizeList, which caches item
-       measurements by index and never invalidates them on its own. When the
-       visible nodes change (insert/remove/reorder), those cached sizes belong
-       to the wrong rows, so drop them. Fixed-height mode renders a
-       FixedSizeList (no cache, nothing to reset). update() runs during render,
-       so pass shouldForceUpdate=false: the in-progress render repaints the list
-       and a forceUpdate here would warn about setting state mid-render. */
     const list = this.list.current;
     if (list && "resetAfterIndex" in list) {
       list.resetAfterIndex(0, false);
@@ -112,8 +126,43 @@ export class TreeApi<T> {
     return this.props.width ?? 300;
   }
 
-  get height() {
-    return this.props.height ?? 500;
+  /**
+   * The tree's height in pixels: what the virtualized list is given. When the
+   * height prop is a CSS value the default container measures the element, so
+   * this is 0 until the first measurement lands. A custom renderContainer
+   * measures nothing, so a CSS value there falls back to 500.
+   */
+  get height(): number {
+    const plan = this.heightPlan;
+    if (plan.needsMeasure && this.renderContainer !== DefaultContainer) return DEFAULT_HEIGHT;
+    return plan.listHeight;
+  }
+
+  /** @internal How the default container sizes the tree element and its list. */
+  get heightPlan(): HeightPlan {
+    return resolveTreeHeight({
+      height: this.props.height,
+      maxHeight: this.props.maxHeight,
+      contentHeight: () => this.contentHeight,
+      measured: this.measuredHeight,
+    });
+  }
+
+  /** @internal Records a measurement; returns whether it changed. */
+  setMeasuredHeight(height: number | null): boolean {
+    if (this.measuredHeight === height) return false;
+    this.measuredHeight = height;
+    /* A rowHeight function may read tree.height, the way a userland resize
+       observer feeding the height prop through update() always allowed. */
+    if (typeof this.props.rowHeight === "function") this.dropRowSizes();
+    return true;
+  }
+
+  /** The pixel height of every visible row together, padding props included. */
+  get contentHeight(): number {
+    const top = this.props.padding ?? this.props.paddingTop ?? 0;
+    const bottom = this.props.padding ?? this.props.paddingBottom ?? 0;
+    return this.rowTopPosition(this.visibleNodes.length) + top + bottom;
   }
 
   get indent() {
@@ -168,7 +217,21 @@ export class TreeApi<T> {
     if (list && "resetAfterIndex" in list) {
       list.resetAfterIndex(Math.max(0, afterIndex));
     }
+    this.redrawCount += 1;
+    this.redrawListeners.forEach((listener) => listener());
   };
+
+  /**
+   * Subscribe to redrawList(). It force-updates the list alone, so anything
+   * else that renders from the row heights — the container, when the tree is
+   * sized by its content — has to hear about it. Returns an unsubscribe.
+   */
+  onRedraw(listener: () => void) {
+    this.redrawListeners.add(listener);
+    return () => {
+      this.redrawListeners.delete(listener);
+    };
+  }
 
   /** Lazily-built prefix sum where offsets[i] is the top of row i. */
   private getRowOffsets(): number[] {

@@ -55,7 +55,7 @@ function clearDeletedSelection<T>(tree: TreeApi<T>, deletedIds: string[]) {
   });
 }
 
-function handleBackspace<T>(_e: React.KeyboardEvent<HTMLDivElement>, tree: TreeApi<T>) {
+function handleBackspace<T>(_e: React.KeyboardEvent<HTMLElement>, tree: TreeApi<T>) {
   if (!tree.props.onDelete) return;
   /* Delete visible selected rows rather than the focused row when the two
      differ (arrowing moves focus without selecting), and skip rows hidden by
@@ -81,7 +81,7 @@ function handleBackspace<T>(_e: React.KeyboardEvent<HTMLDivElement>, tree: TreeA
   }
 }
 
-function handleArrowDown<T>(e: React.KeyboardEvent<HTMLDivElement>, tree: TreeApi<T>) {
+function handleArrowDown<T>(e: React.KeyboardEvent<HTMLElement>, tree: TreeApi<T>) {
   e.preventDefault();
   const next = tree.nextNode;
 
@@ -107,7 +107,7 @@ function handleArrowDown<T>(e: React.KeyboardEvent<HTMLDivElement>, tree: TreeAp
   }
 }
 
-function handleArrowUp<T>(e: React.KeyboardEvent<HTMLDivElement>, tree: TreeApi<T>) {
+function handleArrowUp<T>(e: React.KeyboardEvent<HTMLElement>, tree: TreeApi<T>) {
   e.preventDefault();
   const prev = tree.prevNode;
 
@@ -127,7 +127,7 @@ function handleArrowUp<T>(e: React.KeyboardEvent<HTMLDivElement>, tree: TreeApi<
   }
 }
 
-function handleArrowRight<T>(_e: React.KeyboardEvent<HTMLDivElement>, tree: TreeApi<T>) {
+function handleArrowRight<T>(_e: React.KeyboardEvent<HTMLElement>, tree: TreeApi<T>) {
   const node = tree.focusedNode;
   if (!node) return;
   if (node.isInternal && node.isOpen) {
@@ -137,7 +137,7 @@ function handleArrowRight<T>(_e: React.KeyboardEvent<HTMLDivElement>, tree: Tree
   }
 }
 
-function handleArrowLeft<T>(_e: React.KeyboardEvent<HTMLDivElement>, tree: TreeApi<T>) {
+function handleArrowLeft<T>(_e: React.KeyboardEvent<HTMLElement>, tree: TreeApi<T>) {
   const node = tree.focusedNode;
   if (!node || node.isRoot) return;
   if (node.isInternal && node.isOpen) {
@@ -147,7 +147,7 @@ function handleArrowLeft<T>(_e: React.KeyboardEvent<HTMLDivElement>, tree: TreeA
   }
 }
 
-function handleSpace<T>(e: React.KeyboardEvent<HTMLDivElement>, tree: TreeApi<T>) {
+function handleSpace<T>(e: React.KeyboardEvent<HTMLElement>, tree: TreeApi<T>) {
   e.preventDefault();
   /* While a type-to-find term is pending, Space extends the search so names
      with spaces can be typed, the way native listboxes behave. */
@@ -165,7 +165,7 @@ function handleSpace<T>(e: React.KeyboardEvent<HTMLDivElement>, tree: TreeApi<T>
   }
 }
 
-function handleEnter<T>(_e: React.KeyboardEvent<HTMLDivElement>, tree: TreeApi<T>) {
+function handleEnter<T>(_e: React.KeyboardEvent<HTMLElement>, tree: TreeApi<T>) {
   const node = tree.focusedNode;
   if (!node || !node.isEditable || !tree.props.onRename) return;
   setTimeout(() => {
@@ -173,7 +173,7 @@ function handleEnter<T>(_e: React.KeyboardEvent<HTMLDivElement>, tree: TreeApi<T
   });
 }
 
-function handleTab<T>(e: React.KeyboardEvent<HTMLDivElement>, _tree: TreeApi<T>) {
+function handleTab<T>(e: React.KeyboardEvent<HTMLElement>, _tree: TreeApi<T>) {
   e.preventDefault();
   if (e.shiftKey) {
     focusPrevElement(e.currentTarget);
@@ -186,7 +186,7 @@ function handleTab<T>(e: React.KeyboardEvent<HTMLDivElement>, _tree: TreeApi<T>)
    reach create/typeahead. AltGr reports ctrlKey+altKey and macOS
    Option-composed letters report altKey, so those still count as characters.
    A plain Alt+letter on Windows/Linux (Alt+D, Alt+A) does not. */
-function isPlainCharacterKey(e: React.KeyboardEvent<HTMLDivElement>): boolean {
+function isPlainCharacterKey(e: React.KeyboardEvent<HTMLElement>): boolean {
   if (e.key.length !== 1) return false;
   if (e.metaKey || (e.ctrlKey && !e.altKey)) return false;
   if (e.altKey && !e.getModifierState("AltGraph") && /^[a-z0-9]$/i.test(e.key)) {
@@ -195,7 +195,7 @@ function isPlainCharacterKey(e: React.KeyboardEvent<HTMLDivElement>): boolean {
   return true;
 }
 
-function handleCreateWithKey<T>(e: React.KeyboardEvent<HTMLDivElement>, tree: TreeApi<T>) {
+function handleCreateWithKey<T>(e: React.KeyboardEvent<HTMLElement>, tree: TreeApi<T>) {
   if ((e.metaKey || e.ctrlKey) && !e.altKey) {
     /* Take the shortcut even when multi-selection is off; otherwise the
        browser selects the whole page instead. */
@@ -212,7 +212,7 @@ function handleCreateWithKey<T>(e: React.KeyboardEvent<HTMLDivElement>, tree: Tr
   }
 }
 
-function handleCreateFolder<T>(e: React.KeyboardEvent<HTMLDivElement>, tree: TreeApi<T>) {
+function handleCreateFolder<T>(e: React.KeyboardEvent<HTMLElement>, tree: TreeApi<T>) {
   if (!isPlainCharacterKey(e)) return;
   if (tree.props.onCreate) {
     tree.createInternal();
@@ -221,32 +221,32 @@ function handleCreateFolder<T>(e: React.KeyboardEvent<HTMLDivElement>, tree: Tre
   }
 }
 
-function handleOpenSiblings<T>(_e: React.KeyboardEvent<HTMLDivElement>, tree: TreeApi<T>) {
+function handleOpenSiblings<T>(_e: React.KeyboardEvent<HTMLElement>, tree: TreeApi<T>) {
   const node = tree.focusedNode;
   if (node) tree.openSiblings(node);
 }
 
-function handleHome<T>(e: React.KeyboardEvent<HTMLDivElement>, tree: TreeApi<T>) {
+function handleHome<T>(e: React.KeyboardEvent<HTMLElement>, tree: TreeApi<T>) {
   e.preventDefault();
   tree.focus(tree.firstNode);
 }
 
-function handleEnd<T>(e: React.KeyboardEvent<HTMLDivElement>, tree: TreeApi<T>) {
+function handleEnd<T>(e: React.KeyboardEvent<HTMLElement>, tree: TreeApi<T>) {
   e.preventDefault();
   tree.focus(tree.lastNode);
 }
 
-function handlePageUp<T>(e: React.KeyboardEvent<HTMLDivElement>, tree: TreeApi<T>) {
+function handlePageUp<T>(e: React.KeyboardEvent<HTMLElement>, tree: TreeApi<T>) {
   e.preventDefault();
   tree.pageUp();
 }
 
-function handlePageDown<T>(e: React.KeyboardEvent<HTMLDivElement>, tree: TreeApi<T>) {
+function handlePageDown<T>(e: React.KeyboardEvent<HTMLElement>, tree: TreeApi<T>) {
   e.preventDefault();
   tree.pageDown();
 }
 
-type KeyHandler = <T>(e: React.KeyboardEvent<HTMLDivElement>, tree: TreeApi<T>) => void;
+type KeyHandler = <T>(e: React.KeyboardEvent<HTMLElement>, tree: TreeApi<T>) => void;
 
 /* One entry per command, keyed by KeyboardEvent.key. A key that isn't listed
    falls through to type-to-find. */
@@ -268,7 +268,7 @@ const KEY_HANDLERS: Record<string, KeyHandler> = {
   PageDown: handlePageDown,
 };
 
-export function handleTreeKeyDown<T>(e: React.KeyboardEvent<HTMLDivElement>, tree: TreeApi<T>) {
+export function handleTreeKeyDown<T>(e: React.KeyboardEvent<HTMLElement>, tree: TreeApi<T>) {
   if (tree.isEditing) return;
   if (isEditableTarget(e.target, e.currentTarget)) return;
 
