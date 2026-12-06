@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef } from "react";
-import { useDataUpdates, useNodesContext, useTreeApi } from "../context.js";
+import { useDataUpdates, useTreeApi } from "../context.js";
 import { DragHandleRef, DragListeners, useRowDnd } from "../dnd/use-row-dnd.js";
-import { useDestinationUpdates } from "../hooks/use-destination-updates.js";
 import { useFreshNode } from "../hooks/use-fresh-node.js";
 import type { NodeApi } from "../interfaces/node-api.js";
+import { useDestinationUpdates, useRowStateUpdates } from "../state/subscriptions.js";
 
 export type RowContainerProps = {
   style: React.CSSProperties;
@@ -30,7 +30,7 @@ export const RowContainer = React.memo(function RowContainer<T>({
   style,
 }: RowContainerProps) {
   useDataUpdates(); // Re-render when tree props or visability changes
-  const _ = useNodesContext(); // So that useFreshNode sees node state changes
+  useRowStateUpdates(); // So that useFreshNode sees node and drag id changes
   const node = useFreshNode<T>(index);
 
   const shouldFocusRef = useRef(false);
@@ -92,7 +92,7 @@ function RowViewInner<T>({
    */
 
   useDataUpdates(); // Re-render when tree props or visability changes
-  useNodesContext(); // Keep derived node/tree state (e.g. isOnlySelection, tree.selectedIds) current
+  useRowStateUpdates(); // Keep derived node/tree state (e.g. isOnlySelection, tree.selectedIds, isDragging) current
   const tree = useTreeApi<T>(); // Tree already has the fresh state
   useDestinationUpdates(node.id); // Re-render when this row becomes the drop target
 

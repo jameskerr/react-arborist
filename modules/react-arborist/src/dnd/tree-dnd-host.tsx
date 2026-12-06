@@ -17,7 +17,7 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import { useNodesContext } from "../context.js";
+import { useDragIds } from "../state/subscriptions.js";
 import type { TreeApi } from "../interfaces/tree-api.js";
 import type { TreeProps } from "../types/tree-props.js";
 import { treeCollisionDetection } from "../components/collision-detection.js";
@@ -141,10 +141,9 @@ function OuterDropBinding<T>({ tree }: { tree: TreeApi<T> }) {
 }
 
 function DragOverlayHost<T>({ tree }: { tree: TreeApi<T> }) {
-  const nodes = useNodesContext();
+  const selected = useDragIds();
   const { active } = useDndContext();
   const id = active ? parseNodeDndId(tree, active.id) : null;
-  const selected = nodes.drag.selectedIds;
   const dragIds = useMemo(() => (selected.length > 0 ? selected : id ? [id] : []), [selected, id]);
 
   const DragPreview = tree.props.renderDragPreview || DefaultDragPreview;

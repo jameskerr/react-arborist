@@ -19,13 +19,6 @@ export const initialSelectionState = (): SelectionState => ({
    string-only means there is a single, accessor-aware identify() rather than a
    second `.id`-assuming one hiding here. */
 export const actions = {
-  clear: () => ({ type: "SELECTION_CLEAR" as const }),
-
-  only: (id: string) => ({
-    type: "SELECTION_ONLY" as const,
-    id,
-  }),
-
   add: (id: string | string[]) => ({
     type: "SELECTION_ADD" as const,
     ids: Array.isArray(id) ? id : [id],
@@ -40,16 +33,6 @@ export const actions = {
     type: "SELECTION_SET" as const,
     ...args,
   }),
-
-  mostRecent: (id: string | null) => ({
-    type: "SELECTION_MOST_RECENT" as const,
-    id,
-  }),
-
-  anchor: (id: string | null) => ({
-    type: "SELECTION_ANCHOR" as const,
-    id,
-  }),
 };
 
 /* Reducer */
@@ -58,10 +41,6 @@ export function reducer(
   action: ActionTypes<typeof actions>,
 ): SelectionState {
   switch (action.type) {
-    case "SELECTION_CLEAR":
-      return { ...state, ids: new Set() };
-    case "SELECTION_ONLY":
-      return { ...state, ids: new Set([action.id]) };
     case "SELECTION_ADD": {
       if (action.ids.length === 0) return state;
       const ids = new Set(state.ids);
@@ -81,10 +60,6 @@ export function reducer(
         mostRecent: action.mostRecent,
         anchor: action.anchor,
       };
-    case "SELECTION_MOST_RECENT":
-      return { ...state, mostRecent: action.id };
-    case "SELECTION_ANCHOR":
-      return { ...state, anchor: action.id };
     default:
       return state;
   }
