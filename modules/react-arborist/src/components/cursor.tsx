@@ -1,9 +1,9 @@
-import { useDndContext, useTreeApi } from "../context.js";
+import { useTreeApi } from "../context.js";
+import { useDndCursor } from "../state/subscriptions.js";
 
 export function Cursor() {
   const tree = useTreeApi();
-  const state = useDndContext();
-  const cursor = state.cursor;
+  const cursor = useDndCursor();
   if (!cursor || cursor.type !== "line") return null;
   const indent = tree.indent;
   const top =

@@ -1,14 +1,14 @@
 import { useMemo } from "react";
 import { DragOverlay, useDndContext } from "@dnd-kit/core";
-import { useNodesContext, useTreeApi } from "../context.js";
+import { useTreeApi } from "../context.js";
+import { useDragIds } from "../state/subscriptions.js";
 import { DefaultDragPreview } from "./default-drag-preview.js";
 
 export function DragPreviewContainer() {
   const tree = useTreeApi();
-  const nodes = useNodesContext();
+  const selected = useDragIds();
   const { active } = useDndContext();
   const id = active ? String(active.id) : null;
-  const selected = nodes.drag.selectedIds;
   const dragIds = useMemo(() => (selected.length > 0 ? selected : id ? [id] : []), [selected, id]);
 
   const DragPreview = tree.props.renderDragPreview || DefaultDragPreview;
