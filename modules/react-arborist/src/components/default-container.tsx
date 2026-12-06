@@ -4,18 +4,24 @@ import { ListOuterElement } from "./list-outer-element.js";
 import { ListInnerElement } from "./list-inner-element.js";
 import { RowContainer } from "./row-container.js";
 import { handleTreeKeyDown } from "./handle-tree-key-down.js";
+import { useTreeHeight } from "../hooks/use-tree-height.js";
 
 export function DefaultContainer() {
   useDataUpdates();
   const tree = useTreeApi();
+  /* The element carries the height prop as CSS; the list inside it gets the
+     pixel height that resolves to (tree.height). */
+  const { ref, plan } = useTreeHeight(tree);
   return (
     <div
+      ref={ref}
       role="tree"
       aria-label={tree.props["aria-label"]}
       aria-labelledby={tree.props["aria-labelledby"]}
       aria-multiselectable={!tree.props.disableMultiSelection || undefined}
       style={{
-        height: tree.height,
+        height: plan.cssHeight,
+        maxHeight: plan.cssMaxHeight,
         width: tree.width,
         minHeight: 0,
         minWidth: 0,
