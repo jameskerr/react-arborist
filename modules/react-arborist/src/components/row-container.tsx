@@ -6,7 +6,7 @@ import { useDestinationUpdates } from "../hooks/use-destination-updates.js";
 import { useFreshNode } from "../hooks/use-fresh-node.js";
 import type { NodeApi } from "../interfaces/node-api.js";
 
-type Props = {
+export type RowContainerProps = {
   style: React.CSSProperties;
   index: number;
 };
@@ -26,7 +26,10 @@ type RowViewProps<T> = {
    re-renders this small component, not the (arbitrarily expensive) Row and Node
    below (#385). RowView still subscribes to the node, data, and destination
    state it actually paints. */
-export const RowContainer = React.memo(function RowContainer<T>({ index, style }: Props) {
+export const RowContainer = React.memo(function RowContainer<T>({
+  index,
+  style,
+}: RowContainerProps) {
   useDataUpdates(); // Re-render when tree props or visability changes
   const _ = useNodesContext(); // So that useFreshNode sees node state changes
   const node = useFreshNode<T>(index);
