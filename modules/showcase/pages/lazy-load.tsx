@@ -146,9 +146,10 @@ function Node({ node, style }: NodeRendererProps<Item>) {
         height: "100%",
         display: "flex",
         alignItems: "center",
-        paddingLeft: 8,
+        paddingLeft: Number(style.paddingLeft ?? 0) + 8,
         fontSize: 14,
         background: node.isSelected ? "#e0ecff" : undefined,
+        color: node.isSelected ? "#111" : undefined,
         cursor: "pointer",
       }}
       onClick={() => node.isInternal && node.toggle()}
@@ -156,11 +157,11 @@ function Node({ node, style }: NodeRendererProps<Item>) {
       {node.isInternal ? (node.isOpen ? "📂" : "📁") : "📄"}
       <span style={{ marginLeft: 6 }}>{node.data.name}</span>
       {node.data.loading && (
-        <span data-cy="loading" style={{ marginLeft: 8, color: "#888" }}>
+        <span data-cy="loading" style={{ marginLeft: 8, opacity: 0.7 }}>
           Loading…
         </span>
       )}
-      {isEmpty && <span style={{ marginLeft: 8, color: "#888" }}>(empty)</span>}
+      {isEmpty && <span style={{ marginLeft: 8, opacity: 0.7 }}>(empty)</span>}
     </div>
   );
 }
