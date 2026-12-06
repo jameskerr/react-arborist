@@ -1,15 +1,17 @@
 import { act, renderHook } from "@testing-library/react";
 import type { DragEndEvent, DragMoveEvent, DragOverEvent, DragStartEvent } from "@dnd-kit/core";
-import type { Store } from "redux";
 import type { NodeApi } from "../interfaces/node-api.js";
 import type { TreeApi } from "../interfaces/tree-api.js";
-import type { Actions, RootState } from "../state/root-reducer.js";
-import { nodeDndId } from "./dnd-ids.js";
+import { nodeDndId } from "./dnd-protocol.js";
 import { useDragHandlers } from "./use-drag-handlers.js";
+
+const externalScope = { dndId: "tree-1", usesExternalDndContext: true };
+const standaloneScope = { dndId: "tree-1", usesExternalDndContext: false };
 
 /* A single leaf row at the top of the list. The maths only reads these members,
    so a minimal stub stands in for a real NodeApi. */
 function setup(external = true) {
+  const scope = external ? externalScope : standaloneScope;
   const root = { id: "root", level: 0, children: [] as NodeApi[] };
   const parent = { id: "p", level: 0, parent: root, children: [] as NodeApi[] };
   const node = {
@@ -30,12 +32,13 @@ function setup(external = true) {
   const element = { getBoundingClientRect: () => ({ x: 0, y: 0, height: 20 }) };
 
   const api = {
-    dndId: "tree-1",
-    usesExternalDndContext: external,
+    ...scope,
     indent: 10,
     listEl: { current: null },
     visibleNodes: [node],
     get: (id: string) => (id === "a" ? node : null),
+    startDrag: jest.fn(),
+    endDrag: jest.fn(),
     hover: jest.fn(),
     cancelHover: jest.fn(),
     clearHover: jest.fn(),
@@ -46,34 +49,27 @@ function setup(external = true) {
     isSelected: () => false,
     selectedIds: new Set<string>(),
   };
-  const store = { dispatch: jest.fn() };
 
-  const { result } = renderHook(() =>
-    useDragHandlers(
-      api as unknown as TreeApi<unknown>,
-      store as unknown as Store<RootState, Actions>,
-    ),
-  );
+  const { result } = renderHook(() => useDragHandlers(api as unknown as TreeApi<unknown>));
 
   return {
     api,
-    store,
     handlers: result.current,
     over: {
-      id: nodeDndId("tree-1", "a", external),
+      id: nodeDndId(scope, "a"),
       data: { current: { treeId: "tree-1", id: "a", elementRef: { current: element } } },
     } as unknown as DragMoveEvent["over"],
   };
 }
 
-function startEvent(id = nodeDndId("tree-1", "a", true)): DragStartEvent {
+function startEvent(id = nodeDndId(externalScope, "a")): DragStartEvent {
   return { active: { id } } as unknown as DragStartEvent;
 }
 
 function moveEvent(
   over: DragMoveEvent["over"],
   delta: { x: number; y: number },
-  activeId = nodeDndId("tree-1", "a", true),
+  activeId = nodeDndId(externalScope, "a"),
 ): DragMoveEvent {
   return {
     active: { id: activeId },
@@ -119,7 +115,7 @@ test("onDragEnd measures the drop from the pointer, not the scroll-adjusted delt
   });
   act(() => {
     handlers.onDragEnd({
-      active: { id: nodeDndId("tree-1", "a", true) },
+      active: { id: nodeDndId(externalScope, "a") },
       over,
       activatorEvent: { clientX: 0, clientY: 0 },
       delta: { x: 0, y: -10 },
@@ -131,6 +127,7 @@ test("onDragEnd measures the drop from the pointer, not the scroll-adjusted delt
     { type: "line", index: 1, level: 0 },
   );
   expect(api.drop).toHaveBeenCalled();
+  expect(api.endDrag).toHaveBeenCalledTimes(1);
 });
 
 test("clears the hover when the pointer leaves every droppable", () => {
@@ -156,7 +153,7 @@ test("does not drop when the drag ends over nothing", () => {
     document.dispatchEvent(new MouseEvent("pointermove", { clientX: 0, clientY: 5 }));
     handlers.onDragMove(moveEvent(over, { x: 0, y: 0 }));
     handlers.onDragEnd({
-      active: { id: nodeDndId("tree-1", "a", true) },
+      active: { id: nodeDndId(externalScope, "a") },
       over: null,
       activatorEvent: null,
       delta: { x: 0, y: 0 },
@@ -164,6 +161,7 @@ test("does not drop when the drag ends over nothing", () => {
   });
 
   expect(api.drop).not.toHaveBeenCalled();
+  expect(api.endDrag).toHaveBeenCalledTimes(1);
 });
 
 test("onDragOver updates hover when over switches to a new row", () => {
@@ -188,7 +186,7 @@ test("onDragOver updates hover when over switches to a new row", () => {
 
   const elementB = { getBoundingClientRect: () => ({ x: 0, y: 20, height: 20 }) };
   const overB = {
-    id: nodeDndId("tree-1", "b", true),
+    id: nodeDndId(externalScope, "b"),
     data: { current: { treeId: "tree-1", id: "b", elementRef: { current: elementB } } },
   } as unknown as DragOverEvent["over"];
 
@@ -199,7 +197,7 @@ test("onDragOver updates hover when over switches to a new row", () => {
     document.dispatchEvent(new MouseEvent("pointermove", { clientX: 0, clientY: 30 }));
     handlers.onDragMove(moveEvent(over, { x: 0, y: 30 }));
     handlers.onDragOver({
-      active: { id: nodeDndId("tree-1", "a", true) },
+      active: { id: nodeDndId(externalScope, "a") },
       over: overB,
       activatorEvent: { clientX: 0, clientY: 0 },
       delta: { x: 0, y: 30 },
@@ -219,8 +217,8 @@ test("onDragOver updates hover when over switches to a new row", () => {
 });
 
 test("ignores drag lifecycle events from another tree or external draggable", () => {
-  const { api, store, handlers, over } = setup();
-  const foreignActiveId = nodeDndId("tree-2", "a", true);
+  const { api, handlers, over } = setup();
+  const foreignActiveId = nodeDndId({ dndId: "tree-2", usesExternalDndContext: true }, "a");
 
   act(() => {
     handlers.onDragStart(startEvent(foreignActiveId));
@@ -245,16 +243,17 @@ test("ignores drag lifecycle events from another tree or external draggable", ()
     } as unknown as DragEndEvent);
   });
 
-  expect(store.dispatch).not.toHaveBeenCalled();
+  expect(api.startDrag).not.toHaveBeenCalled();
   expect(api.hover).not.toHaveBeenCalled();
   expect(api.clearHover).not.toHaveBeenCalled();
   expect(api.drop).not.toHaveBeenCalled();
+  expect(api.endDrag).not.toHaveBeenCalled();
 });
 
 test("clears hover and skips drop when dragging over another tree or external droppable", () => {
   const { api, handlers, over } = setup();
   const externalOver = {
-    id: nodeDndId("tree-2", "a", true),
+    id: nodeDndId({ dndId: "tree-2", usesExternalDndContext: true }, "a"),
     data: { current: { treeId: "tree-2", id: "a", elementRef: over?.data.current?.elementRef } },
   } as unknown as DragOverEvent["over"];
 
@@ -264,7 +263,7 @@ test("clears hover and skips drop when dragging over another tree or external dr
     handlers.onDragMove(moveEvent(over, { x: 0, y: 0 }));
     handlers.onDragMove(moveEvent(externalOver, { x: 0, y: 0 }));
     handlers.onDragEnd({
-      active: { id: nodeDndId("tree-1", "a", true) },
+      active: { id: nodeDndId(externalScope, "a") },
       over: {
         id: "archive-drop-zone",
         data: { current: {} },
@@ -276,6 +275,7 @@ test("clears hover and skips drop when dragging over another tree or external dr
 
   expect(api.clearHover).toHaveBeenCalled();
   expect(api.drop).not.toHaveBeenCalled();
+  expect(api.endDrag).toHaveBeenCalledTimes(1);
 });
 
 test("accepts plain node IDs in standalone mode", () => {
@@ -293,5 +293,7 @@ test("accepts plain node IDs in standalone mode", () => {
     } as unknown as DragEndEvent);
   });
 
+  expect(api.startDrag).toHaveBeenCalledWith("a");
   expect(api.drop).toHaveBeenCalledTimes(1);
+  expect(api.endDrag).toHaveBeenCalledTimes(1);
 });

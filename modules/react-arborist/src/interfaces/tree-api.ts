@@ -18,8 +18,7 @@ import { actions as selection } from "../state/selection-slice.js";
 import { actions as dnd } from "../state/dnd-slice.js";
 import { DefaultDragPreview } from "../components/default-drag-preview.js";
 import { DefaultContainer } from "../components/default-container.js";
-import type { Cursor } from "../dnd/compute-drop.js";
-import type { DropResult } from "../dnd/drop-hook.js";
+import type { Cursor, DropResult } from "../dnd/compute-drop.js";
 import { createAnimationFrameThrottle } from "../dnd/animation-frame-throttle.js";
 import { Store } from "redux";
 import { createList } from "../data/create-list.js";
@@ -742,6 +741,19 @@ export class TreeApi<T> {
     this.dispatch(dnd.hovering(null, null));
     this.dispatch(dnd.setDestination(null, null));
     this.hideCursor();
+  }
+
+  /** @internal */
+  startDrag(id: string) {
+    const dragIds = this.isSelected(id) ? Array.from(this.selectedIds) : [id];
+    this.dispatch(dnd.dragStart(id, dragIds));
+  }
+
+  /** @internal */
+  endDrag() {
+    this.clearHover();
+    this.redrawList();
+    this.dispatch(dnd.dragEnd());
   }
 
   /** True while a matching type-to-find term is accumulating. */

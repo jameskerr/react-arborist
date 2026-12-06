@@ -24,7 +24,6 @@ import type {
   SensorOptions,
   SensorProps,
 } from "@dnd-kit/core";
-import { treeAccessibility } from "../components/accessibility.js";
 import { treeCollisionDetection } from "../components/collision-detection.js";
 import { DefaultContainer } from "../components/default-container.js";
 import { RowContainer } from "../components/row-container.js";
@@ -32,7 +31,7 @@ import { Tree } from "../components/tree.js";
 import { useTreeApi } from "../context.js";
 import { TreeApi } from "../interfaces/tree-api.js";
 import { DragPreviewProps, NodeRendererProps } from "../types/renderers.js";
-import { nodeDndId, outerDropId } from "./dnd-ids.js";
+import { nodeDndId, outerDropId, treeAccessibility } from "./dnd-protocol.js";
 
 type Datum = { id: string; name: string; children?: Datum[] };
 
@@ -493,9 +492,10 @@ describe("DndProvider / DndContext integration", () => {
   });
 
   describe("treeCollisionDetection", () => {
-    const outer1 = outerDropId("tree-1", true);
-    const row1 = nodeDndId("tree-1", "node-1", true);
-    const row0 = nodeDndId("tree-1", "node-0", true);
+    const tree1Scope = { dndId: "tree-1", usesExternalDndContext: true };
+    const outer1 = outerDropId(tree1Scope);
+    const row1 = nodeDndId(tree1Scope, "node-1");
+    const row0 = nodeDndId(tree1Scope, "node-0");
 
     test("prefers row droppable collisions over outer container droppable", () => {
       const mockContainers = [
@@ -663,8 +663,9 @@ describe("DndProvider / DndContext integration", () => {
     });
 
     test("clips Tree A overscan row while resolving Tree B row inside a shared DndContext", () => {
-      const outer2 = outerDropId("tree-2", true);
-      const tree2Row = nodeDndId("tree-2", "node-1", true);
+      const tree2Scope = { dndId: "tree-2", usesExternalDndContext: true };
+      const outer2 = outerDropId(tree2Scope);
+      const tree2Row = nodeDndId(tree2Scope, "node-1");
       const droppableRects = new Map([
         [outer1, { top: 0, left: 0, right: 200, bottom: 100, width: 200, height: 100 }],
         // Overscan row extends past Tree A's bottom into Tree B's region.
@@ -1056,8 +1057,7 @@ describe("DndProvider / DndContext integration", () => {
       const { droppableContainers } = useDndContext();
       const [variant, setVariant] = useState(0);
       swapCustomElement = () => setVariant((v) => v + 1);
-      registeredOuterNode =
-        droppableContainers.get(outerDropId(tree.dndId, false))?.node.current ?? null;
+      registeredOuterNode = droppableContainers.get(outerDropId(tree))?.node.current ?? null;
       return (
         <div key={variant} role="tree" data-testid={`custom-list-${variant}`} ref={tree.listEl}>
           {tree.visibleNodes.map((n, index) => (
@@ -1762,20 +1762,21 @@ describe("DndProvider / DndContext integration", () => {
 
   test("treeAccessibility announces node names, stripped unmounted IDs, outer drops, and external items", () => {
     const announcements = treeAccessibility.announcements!;
+    const backlogScope = { dndId: "backlog", usesExternalDndContext: true };
     const mountedNode = {
-      id: nodeDndId("backlog", "1", true),
+      id: nodeDndId(backlogScope, "1"),
       data: { current: { treeId: "backlog", id: "1", data: { id: "1", name: "Audit focus" } } },
     } as unknown as Active;
     const targetNode = {
-      id: nodeDndId("backlog", "2", true),
+      id: nodeDndId(backlogScope, "2"),
       data: { current: { treeId: "backlog", id: "2", data: { id: "2", name: "Publish notes" } } },
     } as unknown as Over;
     const outerTarget = {
-      id: outerDropId("backlog", true),
+      id: outerDropId(backlogScope),
       data: { current: { treeId: "backlog", isOuterDrop: true } },
     } as unknown as Over;
     const unmountedNode = {
-      id: nodeDndId("backlog", "item-15", true),
+      id: nodeDndId(backlogScope, "item-15"),
       data: { current: undefined },
     } as unknown as Active;
     const externalArchive = {
@@ -1890,5 +1891,30 @@ describe("DndProvider / DndContext integration", () => {
 
     expect(treeRef.current!.listEl.current).toBe(initialListEl);
     expect(treeRef.current!.usesExternalDndContext).toBe(true);
+  });
+
+  test("a node being edited cannot start a drag (#195)", async () => {
+    const treeRef = createRef<TreeApi<Datum> | undefined>();
+    render(
+      <Tree<Datum> ref={treeRef} data={data} rowHeight={24}>
+        {Node}
+      </Tree>,
+    );
+
+    await act(async () => {
+      void treeRef.current!.edit("1");
+    });
+    expect(treeRef.current!.get("1")!.isEditing).toBe(true);
+
+    const row = screen.getByText("Root").closest("[role=treeitem]")!;
+    expect(row.getAttribute("aria-describedby")).toBeNull();
+
+    fireEvent.mouseDown(screen.getByText("Root"), { clientX: 10, clientY: 10, button: 0 });
+    await act(async () => {
+      fireEvent.mouseMove(document, { clientX: 10, clientY: 30 });
+    });
+
+    // Preview overlay does not mount while editing.
+    expect(screen.getAllByText("Root")).toHaveLength(1);
   });
 });
