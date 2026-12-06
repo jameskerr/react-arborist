@@ -27,6 +27,10 @@ export type DragPreviewProps = {
   isDragging: boolean;
 };
 
+export type ContainerProps<T> = {
+  tree: TreeApi<T>;
+};
+
 export type CursorProps = {
   top: number;
   left: number;

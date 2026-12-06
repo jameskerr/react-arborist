@@ -26,7 +26,7 @@ export interface TreeProps<T> {
   renderRow?: ElementType<renderers.RowRendererProps<T>>;
   renderDragPreview?: ElementType<renderers.DragPreviewProps>;
   renderCursor?: ElementType<renderers.CursorProps>;
-  renderContainer?: ElementType<{}>;
+  renderContainer?: ElementType<renderers.ContainerProps<T>>;
 
   /* Sizes */
   rowHeight?: number | RowHeightAccessor<T>;

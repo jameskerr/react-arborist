@@ -259,6 +259,8 @@ function App() {
       renderDragPreview={MyDragPreview}
       /* The line that shows where an element will be dropped */
       renderCursor={MyCursor}
+      /* The element that holds the rows (see "Container Component Props") */
+      renderContainer={MyContainer}
     >
       {/* The inner element that shows the indentation and data */}
       {MyNode}
@@ -319,6 +321,7 @@ reads as 500.
   - [Node Component Props](#node-component-props)
   - [DragPreview Component Props](#dragpreview-component-props)
   - [Cursor Component Props](#cursor-component-props)
+  - [Container Component Props](#container-component-props)
 - Interfaces
   - [Node API](#node-api-reference)
   - [Tree API](#tree-api-reference)
@@ -346,7 +349,7 @@ interface TreeProps<T> {
   renderRow?: ElementType<renderers.RowRendererProps<T>>;
   renderDragPreview?: ElementType<renderers.DragPreviewProps>;
   renderCursor?: ElementType<renderers.CursorProps>;
-  renderContainer?: ElementType<{}>;
+  renderContainer?: ElementType<renderers.ContainerProps<T>>;
 
   /* Sizes */
   rowHeight?: number | RowHeightAccessor<T>;
@@ -593,6 +596,80 @@ export type CursorProps = {
   left: number;
   indent: number;
 };
+```
+
+## Container Component Props
+
+The _\<Container\>_ is the element that holds the rows. The default renders a focusable `role="tree"` element with the keyboard shortcuts, wrapping a [react-window](https://github.com/bvaughn/react-window) list. Pass your own component to the _renderContainer_ prop to change that, for example to wrap the tree in extra markup or to lay out the rows with a different virtualizer.
+
+```ts
+export type ContainerProps<T> = {
+  tree: TreeApi<T>;
+};
+```
+
+The container re-renders whenever the data or the open state changes, so it can read `tree.visibleNodes` directly. The `tree` prop is the same object on every render, so don't wrap the container in `React.memo`: memo would skip those updates. Calling `tree.redrawList()` (for example, when a `rowHeight` function's result changes) doesn't re-render a custom container. If your container lays rows out from `rowHeightAt()` / `rowTopPosition()`, re-render it yourself when row heights change.
+
+These exports are building blocks for a custom container:
+
+| Export              | Use                                                                                                                           |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `DefaultContainer`  | The built-in container. Render it inside your own component to wrap it.                                                       |
+| `RowContainer`      | Renders the row at `index`, with selection, drag and drop, and your `renderRow` and node renderer. Takes `index` and `style`. |
+| `handleTreeKeyDown` | The built-in keyboard shortcuts. Call `handleTreeKeyDown(event, tree)` from your `onKeyDown`.                                 |
+| `useTreeApi`        | Reads the `TreeApi` from context, for components nested inside the container.                                                 |
+
+A container that replaces the list itself takes on what the default does:
+
+- Render a `RowContainer` for each entry in `tree.visibleNodes`, positioned with the `style` you pass. `tree.rowTopPosition(index)` and `tree.rowHeightAt(index)` give a row's offset and height. `RowContainer` adds the `padding` / `paddingTop` prop to `top` itself. Make the scrolling content tall enough to include `padding` / `paddingTop` / `paddingBottom` as well.
+- Attach `tree.listEl` to the scrolling element. Drops below the last row and `tree.scrollOffset` read from it.
+- Render `<DropContainer />` inside the scrolling element. It draws the line that shows where a dragged row will land. Without it, drops still work but show no line.
+- To clear the selection when empty space is clicked, call `tree.deselectAll()` when a click lands on the scrolling element itself, unless `tree.props.disableDeselectOnClick` is set.
+- Give the element `role="tree"`, forward `tree.props["aria-label"]` and `tree.props["aria-labelledby"]`, and set `aria-multiselectable` unless `tree.props.disableMultiSelection` is set, so assistive technology gets the tree's name and knows it allows multiple selection.
+- For keyboard support, make the element focusable, call `handleTreeKeyDown(e, tree)` on key down, and call `tree.onFocus()` / `tree.onBlur()` when focus enters or leaves it.
+- Vertical scrolling goes through a react-window list. If you render one, pass it `ref={tree.list}`. Without it, `tree.scrollTo()` still opens the node's ancestors and scrolls horizontally through `tree.listEl`, but doesn't scroll vertically, and `tree.scrollToOffset()` does nothing.
+- PageUp and PageDown page by the range of visible rows. Report that range by calling `tree.onItemsRendered()` with `visibleStartIndex` and `visibleStopIndex` (plus `overscanStartIndex` and `overscanStopIndex`, which the type requires). A react-window list can take `onItemsRendered={tree.onItemsRendered.bind(tree)}` directly; any other virtualizer can call it too. Without a range, PageUp moves focus to the first row and PageDown does nothing.
+
+```tsx
+import { ContainerProps, DropContainer, RowContainer, handleTreeKeyDown } from "react-arborist";
+
+function SimpleContainer({ tree }: ContainerProps<Data>) {
+  const paddingTop = tree.props.padding ?? tree.props.paddingTop ?? 0;
+  const paddingBottom = tree.props.padding ?? tree.props.paddingBottom ?? 0;
+  const contentHeight = tree.rowTopPosition(tree.visibleNodes.length) + paddingTop + paddingBottom;
+  return (
+    <div
+      role="tree"
+      aria-label={tree.props["aria-label"]}
+      aria-labelledby={tree.props["aria-labelledby"]}
+      aria-multiselectable={!tree.props.disableMultiSelection || undefined}
+      tabIndex={0}
+      ref={tree.listEl}
+      style={{ position: "relative", height: tree.height, overflow: "auto" }}
+      onKeyDown={(e) => handleTreeKeyDown(e, tree)}
+      onClick={(e) => {
+        if (e.currentTarget === e.target && !tree.props.disableDeselectOnClick) tree.deselectAll();
+      }}
+      onFocus={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) tree.onFocus();
+      }}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) tree.onBlur();
+      }}
+    >
+      <DropContainer />
+      <div style={{ height: contentHeight }}>
+        {tree.visibleNodes.map((node, index) => (
+          <RowContainer
+            key={node.id}
+            index={index}
+            style={{ position: "absolute", top: tree.rowTopPosition(index), height: tree.rowHeightAt(index) }}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
 ```
 
 ## Node API Reference
