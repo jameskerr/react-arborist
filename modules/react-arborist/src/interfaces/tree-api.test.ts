@@ -7,7 +7,7 @@ import { NodeApi } from "./node-api.js";
 
 function setupApi(props: TreeProps<any>) {
   const store = createStore(rootReducer);
-  return new TreeApi(store, props, { current: null }, { current: null });
+  return new TreeApi(store, props, { current: null }, { current: null }, "test-tree");
 }
 
 /* tree.hover() reaches the store on the next animation frame. */
@@ -314,7 +314,7 @@ describe("scrollTo brings a deeply nested node into view horizontally (#220)", (
     const store = createStore(rootReducer);
     const list = { current: { scrollToItem: jest.fn() } as any };
     const listEl = { current: el as HTMLDivElement };
-    return new TreeApi(store, { data: nestedData }, list, listEl);
+    return new TreeApi(store, { data: nestedData }, list, listEl, "test-tree");
   }
 
   test("scrolls right when the node is past the right edge", async () => {
@@ -371,7 +371,7 @@ describe("scrollTo stops waiting for an id that never appears (#403)", () => {
   test("gives up without scrolling and leaves no timer running", async () => {
     const store = createStore(rootReducer);
     const list = { current: { scrollToItem: jest.fn() } as any };
-    const api = new TreeApi(store, { data: rowData }, list, { current: null });
+    const api = new TreeApi(store, { data: rowData }, list, { current: null }, "test-tree");
     const done = api.scrollTo("missing");
     jest.runAllTimers();
     await done;
@@ -384,7 +384,7 @@ describe("scrollTo returns a promise even without an id", () => {
   test.each([null, ""])("%p", async (id) => {
     const store = createStore(rootReducer);
     const list = { current: { scrollToItem: jest.fn() } as any };
-    const api = new TreeApi(store, { data: rowData }, list, { current: null });
+    const api = new TreeApi(store, { data: rowData }, list, { current: null }, "test-tree");
     await expect(api.scrollTo(id)).resolves.toBeUndefined();
     expect(list.current.scrollToItem).not.toHaveBeenCalled();
   });
@@ -397,7 +397,10 @@ describe("scrollTo surfaces errors thrown while scrolling", () => {
       throw new Error("scroll failed");
     });
     const list = { current: { scrollToItem } as any };
-    return { api: new TreeApi(store, { data: rowData }, list, { current: null }), scrollToItem };
+    return {
+      api: new TreeApi(store, { data: rowData }, list, { current: null }, "test-tree"),
+      scrollToItem,
+    };
   }
 
   test("rejects with the error from scrollToItem", async () => {
@@ -424,7 +427,7 @@ describe("a newer scrollTo replaces an older one that is still waiting", () => {
   test("the older call does not scroll when its row appears later", async () => {
     const store = createStore(rootReducer);
     const list = { current: { scrollToItem: jest.fn() } as any };
-    const api = new TreeApi(store, { data: rowData }, list, { current: null });
+    const api = new TreeApi(store, { data: rowData }, list, { current: null }, "test-tree");
     const older = api.scrollTo("late");
     await api.scrollTo("b");
     api.update({ data: [...rowData, { id: "late" }] });
@@ -438,7 +441,7 @@ describe("a newer scrollTo replaces an older one that is still waiting", () => {
   test("a scroll started by select() does not replace it", async () => {
     const store = createStore(rootReducer);
     const list = { current: { scrollToItem: jest.fn() } as any };
-    const api = new TreeApi(store, { data: rowData }, list, { current: null });
+    const api = new TreeApi(store, { data: rowData }, list, { current: null }, "test-tree");
     const pending = api.scrollTo("late");
     // What the controlled `selection` effect in provider.tsx does.
     api.select("b", { focus: false });
@@ -460,7 +463,7 @@ describe("scrollToOffset / scrollOffset set and read the vertical position (#194
     const store = createStore(rootReducer);
     const list = { current: { scrollTo: jest.fn() } as any };
     const listEl = { current: (el ?? null) as HTMLDivElement | null };
-    return { api: new TreeApi(store, { data }, list, listEl), list, listEl };
+    return { api: new TreeApi(store, { data }, list, listEl, "test-tree"), list, listEl };
   }
 
   test("scrollToOffset forwards the offset to the underlying list", () => {

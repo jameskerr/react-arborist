@@ -1,44 +1,57 @@
-import React, { useCallback, useMemo, useRef } from "react";
-import { useDraggable } from "@dnd-kit/core";
-import type { DraggableAttributes } from "@dnd-kit/core";
+import React, { MutableRefObject, useCallback, useMemo, useRef } from "react";
+import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { useTreeApi } from "../context.js";
 import type { NodeApi } from "../interfaces/node-api.js";
+import { createNodeDraggable, createNodeDroppable } from "./dnd-protocol.js";
 
 /* A node can start a drag only when it's draggable and not currently being
    renamed. Without the editing guard, dragging inside the rename input would
    pick the row up and move it (issue #195). */
-export function canDragNode<T>(node: NodeApi<T>): boolean {
+function canDragNode<T>(node: NodeApi<T>): boolean {
   return node.isDraggable && !node.isEditing;
 }
 
 export type DragHandleRef = (element: HTMLElement | null) => void;
 export type DragListeners = Record<string, (event: React.SyntheticEvent) => void>;
 
-export type DragHook = {
+export type RowDndBinding = {
+  rowRef: (element: HTMLElement | null) => void;
+  rowElRef: MutableRefObject<HTMLElement | null>;
   dragHandle: DragHandleRef;
-  /* Registers the full row element as the draggable node so DragOverlay
-     measures the row rather than a narrow grip handle inside it. */
-  setNodeRef: (element: HTMLElement | null) => void;
-  /* dnd-kit's aria attributes. They belong on the row (the element that takes
-     focus), not on the handle; see row-container.tsx. */
-  attributes: DraggableAttributes;
-  listeners: DragListeners | undefined;
+  dragListeners: DragListeners | undefined;
+  /* Exposed only when the row can start a drag so non-draggable/editing rows
+     keep plain treeitem semantics. */
+  describedBy: string | undefined;
 };
 
-export function useDragHook<T>(node: NodeApi<T>): DragHook {
+/** Bind a tree row's drag activation, drag preview node rect, and drop target
+ * into one @dnd-kit binding. */
+export function useRowDnd<T>(node: NodeApi<T>): RowDndBinding {
   const tree = useTreeApi<T>();
+  const rowElRef = useRef<HTMLElement | null>(null);
   const isEnabled = canDragNode(node);
-  const usesDefaultSensors = !tree.props.sensors;
+  const usesDefaultSensors = !tree.props.sensors && !tree.usesExternalDndContext;
 
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef } = useDraggable({
-    id: node.id,
+  const {
+    attributes,
+    listeners,
+    setNodeRef: setDragNodeRef,
+    setActivatorNodeRef,
+  } = useDraggable({
+    ...createNodeDraggable(node),
     disabled: !isEnabled,
-    data: {
-      id: node.id,
-      node,
-      data: node.data,
-    },
   });
+
+  const { setNodeRef: setDropNodeRef } = useDroppable(createNodeDroppable(node, rowElRef));
+
+  const rowRef = useCallback(
+    (element: HTMLElement | null) => {
+      rowElRef.current = element;
+      setDragNodeRef(element);
+      setDropNodeRef(element);
+    },
+    [setDragNodeRef, setDropNodeRef],
+  );
 
   const handleElRef = useRef<HTMLElement | null>(null);
   const detachRef = useRef<(() => void) | null>(null);
@@ -55,8 +68,9 @@ export function useDragHook<T>(node: NodeApi<T>): DragHook {
 
       /* TouchSensor turns a press and hold into a drag, so the list can still be
          scrolled by swiping across a row. Only set manipulation for the default
-         sensors (e.g. PointerSensor consumers manage their own touch-action),
-         leave inline or stylesheet touch-action alone, and skip non-draggable rows. */
+         sensors (e.g. PointerSensor or externalDndContext consumers manage their
+         own touch-action), leave inline or stylesheet touch-action alone, and
+         skip non-draggable rows. */
       const computedTouchAction =
         typeof window !== "undefined" && typeof window.getComputedStyle === "function"
           ? window.getComputedStyle(element).touchAction
@@ -91,5 +105,11 @@ export function useDragHook<T>(node: NodeApi<T>): DragHook {
     return wrapped;
   }, [listeners]);
 
-  return { dragHandle, setNodeRef, attributes, listeners: dragListeners };
+  return {
+    rowRef,
+    rowElRef,
+    dragHandle,
+    dragListeners,
+    describedBy: isEnabled ? attributes["aria-describedby"] : undefined,
+  };
 }

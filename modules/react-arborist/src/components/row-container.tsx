@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef } from "react";
 import { useDataUpdates, useNodesContext, useTreeApi } from "../context.js";
-import { canDragNode, DragHandleRef, DragListeners, useDragHook } from "../dnd/drag-hook.js";
-import { useDropHook } from "../dnd/drop-hook.js";
+import { DragHandleRef, DragListeners, useRowDnd } from "../dnd/use-row-dnd.js";
 import { useDestinationUpdates } from "../hooks/use-destination-updates.js";
 import { useFreshNode } from "../hooks/use-fresh-node.js";
 import type { NodeApi } from "../interfaces/node-api.js";
@@ -34,36 +33,27 @@ export const RowContainer = React.memo(function RowContainer<T>({
   const _ = useNodesContext(); // So that useFreshNode sees node state changes
   const node = useFreshNode<T>(index);
 
-  const el = useRef<HTMLElement | null>(null);
   const shouldFocusRef = useRef(false);
   shouldFocusRef.current = !node.isEditing && node.isFocused;
-  const {
-    dragHandle,
-    setNodeRef: setDragNodeRef,
-    attributes: dragAttributes,
-    listeners: dragListeners,
-  } = useDragHook<T>(node);
-  const dropRef = useDropHook(el, node);
+  const { rowRef, rowElRef, dragHandle, dragListeners, describedBy } = useRowDnd<T>(node);
   const innerRef = useCallback(
     (n: HTMLElement | null) => {
-      const replaced = n !== null && n !== el.current;
-      el.current = n;
-      setDragNodeRef(n);
-      dropRef(n);
+      const replaced = n !== null && n !== rowElRef.current;
+      rowRef(n);
       /* Re-focus when a custom renderRow replaces a focused row's DOM element
          without toggling node.isFocused or node.isEditing. */
       if (replaced && shouldFocusRef.current) {
         n.focus({ preventScroll: true });
       }
     },
-    [setDragNodeRef, dropRef],
+    [rowRef, rowElRef],
   );
 
   useEffect(() => {
     if (!node.isEditing && node.isFocused) {
-      el.current?.focus({ preventScroll: true });
+      rowElRef.current?.focus({ preventScroll: true });
     }
-  }, [node.isEditing, node.isFocused]);
+  }, [node.isEditing, node.isFocused, rowElRef]);
 
   return (
     <RowView
@@ -71,7 +61,7 @@ export const RowContainer = React.memo(function RowContainer<T>({
       node={node}
       dragRef={dragHandle}
       dragListeners={dragListeners}
-      describedBy={canDragNode(node) ? dragAttributes["aria-describedby"] : undefined}
+      describedBy={describedBy}
       innerRef={innerRef}
     />
   );

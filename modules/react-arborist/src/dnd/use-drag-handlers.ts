@@ -7,15 +7,12 @@ import type {
   DragStartEvent,
 } from "@dnd-kit/core";
 import { getEventCoordinates } from "@dnd-kit/utilities";
-import type { Store } from "redux";
 import type { TreeApi } from "../interfaces/tree-api.js";
 import type { NodeApi } from "../interfaces/node-api.js";
-import type { Actions, RootState } from "../state/root-reducer.js";
-import { actions as dndActions } from "../state/dnd-slice.js";
 import { computeDrop } from "./compute-drop.js";
 import type { Measurable } from "./compute-drop.js";
 import type { XYCoord } from "../types/renderers.js";
-import { OUTER_DROP_ID } from "./outer-drop-hook.js";
+import { isOuterDropId, parseNodeDndId, readDroppableData } from "./dnd-protocol.js";
 
 type HoverTarget = {
   element: Measurable;
@@ -25,13 +22,12 @@ type HoverTarget = {
 };
 
 /* What the pointer is over, resolved to the element to measure against and the
-   row whose edges decide the drop. Null when the target can't be measured. */
+   row whose edges decide the drop. Null when the target can't be measured or
+   belongs to another tree / external droppable. */
 function hoverTarget<T>(api: TreeApi<T>, over: DragMoveEvent["over"]): HoverTarget | null {
   if (!over) return null;
 
-  const overId = String(over.id);
-
-  if (overId === OUTER_DROP_ID) {
+  if (isOuterDropId(api, over.id)) {
     const element = api.listEl.current;
     if (!element) return null;
     return {
@@ -42,17 +38,17 @@ function hoverTarget<T>(api: TreeApi<T>, over: DragMoveEvent["over"]): HoverTarg
     };
   }
 
+  const overId = parseNodeDndId(api, over.id);
+  if (overId === null) return null;
   const node = api.get(overId);
-  /* useDropHook always puts the row's element ref on the droppable's data, so a
-     row that reports itself as `over` has a live element. */
-  const element = over.data.current?.elementRef?.current ?? null;
+  const element = readDroppableData(over)?.elementRef?.current ?? null;
   if (!node || !element) return null;
   return { element, node, prevNode: node.prev, nextNode: node.next };
 }
 
-/* All of the dnd-kit wiring for one tree: sensor callbacks in, tree api state
-   out. Kept out of TreeProvider so the provider stays a wiring component. */
-export function useDragHandlers<T>(api: TreeApi<T>, store: Store<RootState, Actions>) {
+/* All of the dnd-kit drag lifecycle callbacks for one tree: sensor callbacks
+   in, tree api state out. */
+export function useDragHandlers<T>(api: TreeApi<T>) {
   /* dnd-kit's delta includes scroll adjustments, so `activator + delta` is not
      the pointer position once the list auto-scrolls mid-drag. Track the real
      pointer natively instead. */
@@ -115,21 +111,22 @@ export function useDragHandlers<T>(api: TreeApi<T>, store: Store<RootState, Acti
 
   const onDragStart = useCallback(
     (event: DragStartEvent) => {
-      const id = String(event.active.id);
-      const dragIds = api.isSelected(id) ? Array.from(api.selectedIds) : [id];
-      store.dispatch(dndActions.dragStart(id, dragIds));
+      const id = parseNodeDndId(api, event.active.id);
+      if (id === null) return;
+      api.startDrag(id);
       /* pointerRef stays null until a real pointer event arrives, so a flick
          with no move still measures against activator + delta. */
       startTracking();
     },
-    [api, store, startTracking],
+    [api, startTracking],
   );
 
   const onDragMove = useCallback(
     (event: DragMoveEvent) => {
+      if (parseNodeDndId(api, event.active.id) === null) return;
       updateHover(event.over, mouseFrom(event));
     },
-    [mouseFrom, updateHover],
+    [api, mouseFrom, updateHover],
   );
 
   /* dnd-kit updates `over` inside onDragOver after onDragMove runs on the
@@ -137,13 +134,15 @@ export function useDragHandlers<T>(api: TreeApi<T>, store: Store<RootState, Acti
      keep the drop cursor aligned without lagging one event behind. */
   const onDragOver = useCallback(
     (event: DragOverEvent) => {
+      if (parseNodeDndId(api, event.active.id) === null) return;
       updateHover(event.over, mouseFrom(event));
     },
-    [mouseFrom, updateHover],
+    [api, mouseFrom, updateHover],
   );
 
   const onDragEnd = useCallback(
     (event: DragEndEvent) => {
+      if (parseNodeDndId(api, event.active.id) === null) return;
       /* Read the pointer before teardown: stopTracking() clears pointerRef, and
          the event's delta is scroll-adjusted, so reading it afterwards would
          measure the drop from the wrong place when the list auto-scrolled. */
@@ -152,21 +151,18 @@ export function useDragHandlers<T>(api: TreeApi<T>, store: Store<RootState, Acti
       if (event.over && updateHover(event.over, mouse) && api.canDrop()) {
         api.drop();
       }
-      api.clearHover();
-      api.redrawList();
-      store.dispatch(dndActions.dragEnd());
+      api.endDrag();
     },
-    [api, mouseFrom, store, stopTracking, updateHover],
+    [api, mouseFrom, stopTracking, updateHover],
   );
 
   const onDragCancel = useCallback(
-    (_event: DragCancelEvent) => {
+    (event: DragCancelEvent) => {
+      if (parseNodeDndId(api, event.active.id) === null) return;
       stopTracking();
-      api.clearHover();
-      api.redrawList();
-      store.dispatch(dndActions.dragEnd());
+      api.endDrag();
     },
-    [api, store, stopTracking],
+    [api, stopTracking],
   );
 
   return { onDragStart, onDragMove, onDragOver, onDragEnd, onDragCancel };

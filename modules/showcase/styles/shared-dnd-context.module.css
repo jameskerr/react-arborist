@@ -1,0 +1,71 @@
+.page {
+  padding: 24px;
+  font-family: sans-serif;
+  max-width: 960px;
+}
+
+.layout {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.panel h2 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+
+.tree {
+  border: 1px solid #d9dee4;
+  border-radius: 8px;
+}
+
+.node {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  padding-right: 12px;
+  cursor: grab;
+  touch-action: manipulation;
+}
+
+.node[data-selected] {
+  background: #e0ecff;
+}
+
+.icon {
+  margin-left: 8px;
+}
+
+.idBadge {
+  margin-left: auto;
+  color: #6b7785;
+  font-size: 12px;
+  font-family: monospace;
+}
+
+.archive {
+  min-width: 220px;
+  min-height: 200px;
+  padding: 12px;
+  border: 2px dashed #c4cdd5;
+  border-radius: 8px;
+  background: #f9fafb;
+}
+
+.archive[data-over="true"] {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+
+.archiveList {
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+
+.hint {
+  color: #6b7785;
+  font-size: 14px;
+}

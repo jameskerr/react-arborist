@@ -18,8 +18,7 @@ import { actions as selection } from "../state/selection-slice.js";
 import { actions as dnd } from "../state/dnd-slice.js";
 import { DefaultDragPreview } from "../components/default-drag-preview.js";
 import { DefaultContainer } from "../components/default-container.js";
-import type { Cursor } from "../dnd/compute-drop.js";
-import type { DropResult } from "../dnd/drop-hook.js";
+import type { Cursor, DropResult } from "../dnd/compute-drop.js";
 import { createAnimationFrameThrottle } from "../dnd/animation-frame-throttle.js";
 import { Store } from "redux";
 import { createList } from "../data/create-list.js";
@@ -27,6 +26,13 @@ import { createIndex } from "../data/create-index.js";
 import { DEFAULT_HEIGHT, HeightPlan, resolveTreeHeight } from "../hooks/use-tree-height.js";
 
 const { safeRun } = utils;
+
+let generatedDndIds = 0;
+function generateDndId() {
+  generatedDndIds += 1;
+  return `tree-${generatedDndIds}`;
+}
+
 export class TreeApi<T> {
   static editPromise: null | ((args: EditResult) => void);
   root: NodeApi<T>;
@@ -59,13 +65,21 @@ export class TreeApi<T> {
      the browser has to resolve. Written by the default container's layout
      effect and resize observer, never during render. */
   private measuredHeight: number | null = null;
+  /** Whether this tree participates in an ancestor DndContext rather than
+   * mounting its own. Latched once at construction so toggling the prop later
+   * cannot unmount the tree mid-session. */
+  public readonly usesExternalDndContext: boolean;
 
+  /* A TreeApi built without a dndId (it is optional, so code that constructs one
+     directly keeps compiling) gets a generated one. */
   constructor(
     public store: Store<RootState, Actions>,
     public props: TreeProps<T>,
     public list: MutableRefObject<FixedSizeList | VariableSizeList | null>,
     public listEl: MutableRefObject<HTMLDivElement | null>,
+    public readonly dndId: string = generateDndId(),
   ) {
+    this.usesExternalDndContext = Boolean(props.externalDndContext);
     /* Changes here must also be made in update() */
     this.root = createRoot<T>(this);
     const { list: visibleNodes, matchCount } = createList<T>(this);
@@ -629,6 +643,13 @@ export class TreeApi<T> {
     return this.state.dnd.cursor.type === "highlight";
   }
 
+  /** The ids a drag started on `id` carries: the whole selection when `id` is
+   * selected, otherwise just `id`.
+   * @internal */
+  dragIdsFor(id: string): string[] {
+    return this.isSelected(id) ? Array.from(this.selectedIds) : [id];
+  }
+
   get dragNodes() {
     return this.state.dnd.dragIds
       .map((id) => this.get(id))
@@ -736,6 +757,18 @@ export class TreeApi<T> {
     this.dispatch(dnd.hovering(null, null));
     this.dispatch(dnd.setDestination(null, null));
     this.hideCursor();
+  }
+
+  /** @internal */
+  startDrag(id: string) {
+    this.dispatch(dnd.dragStart(id, this.dragIdsFor(id)));
+  }
+
+  /** @internal */
+  endDrag() {
+    this.clearHover();
+    this.redrawList();
+    this.dispatch(dnd.dragEnd());
   }
 
   /** True while a matching type-to-find term is accumulating. */
