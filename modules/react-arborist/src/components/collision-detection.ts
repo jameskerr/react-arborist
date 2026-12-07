@@ -24,7 +24,9 @@ function isInside(rect: ClientRect, point: XYCoord) {
 
 /** Collision detection for react-arborist: prefers each tree's row droppables over
  * its outer list droppable, prioritizes tree droppables over overlapping external
- * droppables, and clips rows to each tree's visible list rect. */
+ * droppables, and clips rows to each tree's visible list rect. Because every tree
+ * droppable outranks every external one, an external droppable drawn inside a row
+ * can never be the `over` target; place external droppables outside the trees. */
 export const treeCollisionDetection: CollisionDetection = (args) => {
   const collisions = pointerWithin(args);
   if (collisions.length === 0) return [];

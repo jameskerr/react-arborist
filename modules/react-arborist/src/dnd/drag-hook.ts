@@ -37,6 +37,7 @@ export function useDragHook<T>(node: NodeApi<T>): DragHook {
     data: {
       treeId: tree.dndId,
       id: node.id,
+      dragIds: tree.dragIdsFor(node.id),
       node,
       data: node.data,
     },

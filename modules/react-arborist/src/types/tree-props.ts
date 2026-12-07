@@ -98,8 +98,10 @@ export interface TreeProps<T> {
    * (e.g. treeCollisionDetection), and drag-handle touch-action on the parent context. */
   externalDndContext?: boolean;
   /** Stable identifier for this tree's drag-and-drop namespace and active.data.current.treeId.
-   * Read on mount; defaults to React's useId(). Pass a readable ID (e.g. "backlog") when
-   * coordinating multiple trees in a shared <DndContext>. */
+   * Read on mount; defaults to a generated id. Pass a readable ID (e.g. "backlog") when
+   * coordinating multiple trees in a shared <DndContext>. It must be unique among the trees
+   * sharing that context: two trees with the same dndId register identical draggable and
+   * droppable ids, and a warning is logged. */
   dndId?: string;
 
   /* Custom react-window outer/inner elements */

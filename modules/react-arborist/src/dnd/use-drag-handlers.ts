@@ -118,7 +118,7 @@ export function useDragHandlers<T>(api: TreeApi<T>, store: Store<RootState, Acti
     (event: DragStartEvent) => {
       const id = parseNodeDndId(api.dndId, event.active.id, api.usesExternalDndContext);
       if (id === null) return;
-      const dragIds = api.isSelected(id) ? Array.from(api.selectedIds) : [id];
+      const dragIds = api.dragIdsFor(id);
       store.dispatch(dndActions.dragStart(id, dragIds));
       /* pointerRef stays null until a real pointer event arrives, so a flick
          with no move still measures against activator + delta. */

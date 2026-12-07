@@ -65,18 +65,27 @@ export default function SharedDndContextDemo() {
   const handleDragEnd = (event: DragEndEvent) => {
     if (event.over?.id !== "archive") return;
     const activeData = event.active.data.current as
-      | { treeId?: string; id?: string; data?: TaskItem }
+      | { treeId?: string; id?: string; dragIds?: string[]; data?: TaskItem }
       | undefined;
-    if (!activeData?.id || !activeData.data) return;
+    if (!activeData?.id) return;
 
-    const { treeId, id, data } = activeData;
-    if (treeId === "backlog") {
-      setBacklog((prev) => removeItem(prev, id));
-      setArchived((prev) => [...prev, { source: "Backlog", id, name: data.name }]);
-    } else if (treeId === "sprint") {
-      setSprint((prev) => removeItem(prev, id));
-      setArchived((prev) => [...prev, { source: "Sprint", id, name: data.name }]);
-    }
+    /* dragIds is the whole selection when the grabbed row is selected, so every
+       dragged row is archived, not just the one under the pointer. */
+    const { treeId, id, dragIds = [id] } = activeData;
+    const archive = (
+      items: TaskItem[],
+      setItems: (update: (prev: TaskItem[]) => TaskItem[]) => void,
+      source: string,
+    ) => {
+      const picked = dragIds.flatMap((dragId) => find(items, dragId) ?? []);
+      setItems((prev) => dragIds.reduce((rest, dragId) => removeItem(rest, dragId), prev));
+      setArchived((prev) => [
+        ...prev,
+        ...picked.map((item) => ({ source, id: item.id, name: item.name })),
+      ]);
+    };
+    if (treeId === "backlog") archive(backlog, setBacklog, "Backlog");
+    else if (treeId === "sprint") archive(sprint, setSprint, "Sprint");
   };
 
   return (
