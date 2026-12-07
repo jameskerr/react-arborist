@@ -19,6 +19,9 @@ export type DndScope = Pick<TreeApi<unknown>, "dndId" | "usesExternalDndContext"
 export type TreeNodeDraggableData<T = unknown> = {
   treeId: string;
   id: string;
+  /** Every id being dragged: the whole selection when the grabbed row is
+   * selected, otherwise just `id`. */
+  dragIds: string[];
   node: NodeApi<T>;
   data: T;
 };
@@ -38,25 +41,40 @@ export type TreeOuterDroppableData = {
 
 export type TreeDroppableData = Partial<TreeNodeDroppableData & TreeOuterDroppableData>;
 
-function nodePrefix(treeId: string): string {
-  return `${DND_PREFIX}${treeId}${NODE_MARKER}`;
+/* A namespaced key is `<prefix><treeId.length>:<treeId><rest>`. Writing the
+   length of the tree id first makes the id unambiguous to parse: dndId values
+   such as "a" and "a:node:b", or the ":r0:" React 18.2 returns from useId(),
+   can never be mistaken for one another, because the tree id is cut out by
+   length rather than by searching for a marker. */
+function namespace(treeId: string): string {
+  return `${DND_PREFIX}${treeId.length}:${treeId}`;
+}
+
+function splitNamespaced(key: string): { treeId: string; rest: string } | null {
+  if (!key.startsWith(DND_PREFIX)) return null;
+  const lengthEnd = key.indexOf(":", DND_PREFIX.length);
+  if (lengthEnd === -1) return null;
+  const lengthText = key.slice(DND_PREFIX.length, lengthEnd);
+  if (!/^\d+$/.test(lengthText)) return null;
+  const treeIdEnd = lengthEnd + 1 + Number(lengthText);
+  if (treeIdEnd > key.length) return null;
+  return { treeId: key.slice(lengthEnd + 1, treeIdEnd), rest: key.slice(treeIdEnd) };
 }
 
 export function nodeDndId(scope: DndScope, nodeId: string): string {
-  return scope.usesExternalDndContext ? `${nodePrefix(scope.dndId)}${nodeId}` : nodeId;
+  return scope.usesExternalDndContext ? `${namespace(scope.dndId)}${NODE_MARKER}${nodeId}` : nodeId;
 }
 
 export function outerDropId(scope: DndScope): string {
-  return scope.usesExternalDndContext
-    ? `${DND_PREFIX}${scope.dndId}${OUTER_SUFFIX}`
-    : OUTER_DROP_ID;
+  return scope.usesExternalDndContext ? `${namespace(scope.dndId)}${OUTER_SUFFIX}` : OUTER_DROP_ID;
 }
 
 export function parseNodeDndId(scope: DndScope, id: UniqueIdentifier): string | null {
   const key = String(id);
   if (!scope.usesExternalDndContext) return key === OUTER_DROP_ID ? null : key;
-  const prefix = nodePrefix(scope.dndId);
-  return key.startsWith(prefix) ? key.slice(prefix.length) : null;
+  const parts = splitNamespaced(key);
+  if (!parts || parts.treeId !== scope.dndId || !parts.rest.startsWith(NODE_MARKER)) return null;
+  return parts.rest.slice(NODE_MARKER.length);
 }
 
 export function isOuterDropId(scope: DndScope, id: UniqueIdentifier): boolean {
@@ -64,15 +82,15 @@ export function isOuterDropId(scope: DndScope, id: UniqueIdentifier): boolean {
 }
 
 function parseAnyNodeDndId(id: UniqueIdentifier): string | null {
-  const key = String(id);
-  if (!key.startsWith(DND_PREFIX)) return null;
-  const markerIndex = key.indexOf(NODE_MARKER, DND_PREFIX.length);
-  return markerIndex === -1 ? null : key.slice(markerIndex + NODE_MARKER.length);
+  const parts = splitNamespaced(String(id));
+  if (!parts || !parts.rest.startsWith(NODE_MARKER)) return null;
+  return parts.rest.slice(NODE_MARKER.length);
 }
 
 function isAnyOuterDropId(id: UniqueIdentifier): boolean {
   const key = String(id);
-  return key === OUTER_DROP_ID || (key.startsWith(DND_PREFIX) && key.endsWith(OUTER_SUFFIX));
+  if (key === OUTER_DROP_ID) return true;
+  return splitNamespaced(key)?.rest === OUTER_SUFFIX;
 }
 
 /** Build the id and data payload for a draggable row. */
@@ -85,6 +103,7 @@ export function createNodeDraggable<T>(node: NodeApi<T>): {
     data: {
       treeId: node.tree.dndId,
       id: node.id,
+      dragIds: node.tree.dragIdsFor(node.id),
       node,
       data: node.data,
     },

@@ -101,6 +101,19 @@ const Home: NextPage = () => {
               <Link href="/shared-dnd-context">View Demo</Link>
             </div>
           </Link>
+
+          <Link href="/lazy-load" legacyBehavior>
+            <div className={styles.demoCard}>
+              <div className={`${styles.demoCardImage} cities`}></div>
+              <b>Async Data</b>
+              <h2>Load Children on Demand</h2>
+              <p>
+                In this demo, each folder fetches its children from a server the first time it
+                opens.
+              </p>
+              <Link href="/lazy-load">View Demo</Link>
+            </div>
+          </Link>
         </div>
       </main>
     </div>

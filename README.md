@@ -166,6 +166,28 @@ const onMove = ({ dragIds, index }) => {
 
 Pass the destination parent's current child ids in display order (for a root-level move, that's your top-level data's ids). Ids that aren't among them — rows moving in from another parent — don't shift anything.
 
+### Load Children on Demand
+
+To fetch a folder's children when it first opens, control the tree with the _data_ prop. Give each unfetched folder `children: []` so it renders as openable rather than as a leaf, then fetch in `onToggle`, which fires after a node opens or closes by click or keyboard. Open state is kept by id, so the folder stays open when its children arrive.
+
+```jsx
+function App() {
+  const [data, setData] = useState(initialData); // folders start with children: []
+  const tree = useRef();
+
+  const onToggle = async (id) => {
+    const node = tree.current.get(id);
+    if (!node.isOpen || node.data.loaded) return;
+    const children = await fetchChildren(id);
+    setData((data) => replaceNode(data, id, { ...node.data, children, loaded: true }));
+  };
+
+  return <Tree ref={tree} data={data} openByDefault={false} onToggle={onToggle} />;
+}
+```
+
+The `loaded` flag tells an unfetched folder apart from one that was fetched and is empty. The [showcase demo](modules/showcase/pages/lazy-load.tsx) adds a loading indicator and guards against fetching twice.
+
 ### Tree Filtering
 
 Providing a non-empty _searchTerm_ will only show nodes that match. If a child matches, all its parents are shown too, so the tree keeps its structure. Internal nodes are opened when filtering. You can provide your own _searchMatch_ function, or use the default, which searches a node's own data, excluding its children. The default is deliberately loose: it JSON-stringifies the data's values and looks for the term anywhere in the result, so a term can also hit the keys of a nested object. Pass _searchMatch_ when you want to match specific fields.
@@ -452,7 +474,7 @@ react-arborist uses `@dnd-kit` for drag and drop:
 
 By default, each `<Tree>` creates and owns its own `<DndContext>`, so multiple standalone trees work side by side without conflicts.
 
-To coordinate several trees together, or drag tree items onto external `@dnd-kit` droppables inside one parent `<DndContext>`, pass `externalDndContext` (and an optional `dndId` for readable tree identifiers) to each `<Tree>`, and pass `treeCollisionDetection` and `treeAccessibility` to the parent `<DndContext>`. Each tree namespaces its draggable and droppable IDs internally and filters events and drag overlays to its own nodes, while exposing `{ id, node, data, treeId }` on `active.data.current` (`treeId` matches `dndId`, or `treeRef.current.dndId` when `dndId` is omitted):
+To coordinate several trees together, or drag tree items onto external `@dnd-kit` droppables inside one parent `<DndContext>`, pass `externalDndContext` (and an optional `dndId` for readable tree identifiers) to each `<Tree>`, and pass `treeCollisionDetection` and `treeAccessibility` to the parent `<DndContext>`. Each tree namespaces its draggable and droppable IDs internally and filters events and drag overlays to its own nodes, while exposing `{ id, dragIds, node, data, treeId }` on `active.data.current` (`treeId` matches `dndId`, or `treeRef.current.dndId` when `dndId` is omitted; `dragIds` is every id being dragged: the whole selection when the grabbed row is selected, otherwise `[id]`):
 
 ```tsx
 import { DndContext, MouseSensor, TouchSensor, useSensor, useSensors } from "@dnd-kit/core";
@@ -471,8 +493,8 @@ function App() {
       collisionDetection={treeCollisionDetection}
       onDragEnd={({ active, over }) => {
         if (over?.id === "archive") {
-          const { treeId, id, data } = active.data.current ?? {};
-          console.log(treeId, id, data); // e.g. "backlog", "1", {...}
+          const { treeId, id, dragIds, data } = active.data.current ?? {};
+          console.log(treeId, id, dragIds, data); // e.g. "backlog", "1", ["1", "2"], {...}
         }
       }}
     >
@@ -487,7 +509,7 @@ function App() {
 }
 ```
 
-When `externalDndContext` is enabled, the parent `<DndContext>` owns `sensors`, `accessibility`, `collisionDetection`, and drag-handle `touch-action` styles (`manipulation` for `TouchSensor`, `none` for `PointerSensor`). Passing `accessibility={treeAccessibility}` keeps screen-reader announcements reading node names (`data.name` or `node.id`) instead of internal prefixed IDs; if you write custom parent announcements, read `active.data.current` (`id`, `data`, `node`). `externalDndContext` and `dndId` are read on mount and changing them later has no effect (pass a different React `key` if you need to switch modes). Dropping items from one `<Tree>` into another `<Tree>` is handled by your parent `onDragEnd`; each tree's own `onMove` fires only for reorders within that tree. In monorepos or linked-package setups, ensure both your app and react-arborist resolve a single copy of `@dnd-kit/core` so they share one React context.
+When `externalDndContext` is enabled, the parent `<DndContext>` owns `sensors`, `accessibility`, `collisionDetection`, and drag-handle `touch-action` styles (`manipulation` for `TouchSensor`, `none` for `PointerSensor`). Passing `accessibility={treeAccessibility}` keeps screen-reader announcements reading node names (`data.name` or `node.id`) instead of internal prefixed IDs; if you write custom parent announcements, read `active.data.current` (`id`, `data`, `node`). `externalDndContext` and `dndId` are read on mount and changing them later has no effect (pass a different React `key` if you need to switch modes). `dndId` must be unique among the trees that share one `<DndContext>` (a warning is logged otherwise), and a tree must be rendered inside that `<DndContext>`. Every tree droppable, including its rows, is ranked ahead of external droppables, so an external droppable drawn inside a row (such as a small badge in a node renderer) can never be the `over` target; place external droppables outside the trees. Dropping items from one `<Tree>` into another `<Tree>` is handled by your parent `onDragEnd`; each tree's own `onMove` fires only for reorders within that tree. In monorepos or linked-package setups, ensure both your app and react-arborist resolve a single copy of `@dnd-kit/core` so they share one React context.
 
 Drag and drop is pointer-only. The default sensors deliberately exclude `@dnd-kit`'s `KeyboardSensor`, since it starts a drag on Space or Enter, which the tree uses to select, toggle, and rename; passing `KeyboardSensor` or other non-pointer sensors via `sensors` is not supported because drop targeting requires live pointer coordinates (`useSensors()` erases sensor types, so TypeScript does not flag `KeyboardSensor` at compile time).
 
@@ -578,7 +600,7 @@ v5 also drops the native HTML5 drag-and-drop capabilities that depended on `reac
 
 - dragging rows onto the host app's `react-dnd` targets, and dropping the app's `react-dnd` items into the tree
 - OS file drops, dragging out to other apps or windows, and iframe setups via `dndRootElement`
-- `dragType`: with each tree owning a private `DndContext`, no external target needed a react-dnd type string, so `dragType` was removed. Use `externalDndContext` and inspect `active.data.current` (`id`, `node`, `data`, `treeId`) inside a parent `<DndContext>` instead.
+- `dragType`: with each tree owning a private `DndContext`, no external target needed a react-dnd type string, so `dragType` was removed. Use `externalDndContext` and inspect `active.data.current` (`id`, `dragIds`, `node`, `data`, `treeId`) inside a parent `<DndContext>` instead.
 
 To coordinate several trees or external droppables inside one `<DndContext>`, see [Drag context](#drag-context).
 

@@ -47,6 +47,7 @@ function setup(external = true) {
     canDrop: jest.fn(() => true),
     drop: jest.fn(),
     isSelected: () => false,
+    dragIdsFor: (id: string) => [id],
     selectedIds: new Set<string>(),
   };
 

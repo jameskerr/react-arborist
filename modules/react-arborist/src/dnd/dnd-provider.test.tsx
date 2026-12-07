@@ -1918,3 +1918,141 @@ describe("DndProvider / DndContext integration", () => {
     expect(screen.getAllByText("Root")).toHaveLength(1);
   });
 });
+
+describe("shared DndContext review follow-ups", () => {
+  function pointerSensors() {
+    return [useSensor(MouseSensor, { activationConstraint: { distance: 5 } })] as const;
+  }
+
+  async function dragRow(label: string) {
+    fireEvent.mouseDown(screen.getByText(label), { clientX: 10, clientY: 10, button: 0 });
+    await act(async () => {
+      fireEvent.mouseMove(document, { clientX: 10, clientY: 30 });
+    });
+    await act(async () => {
+      fireEvent.mouseUp(document, { clientX: 10, clientY: 30 });
+    });
+  }
+
+  test("active.data.current.dragIds is the selection when the grabbed row is selected, else [id]", async () => {
+    const onParentDragEnd = jest.fn();
+    const treeRef = createRef<TreeApi<Datum> | undefined>();
+
+    function App() {
+      const sensors = useSensors(...pointerSensors());
+      return (
+        <DndContext sensors={sensors} onDragEnd={onParentDragEnd}>
+          <Tree<Datum> ref={treeRef} data={data} rowHeight={24} dndId="backlog" externalDndContext>
+            {Node}
+          </Tree>
+        </DndContext>
+      );
+    }
+
+    render(<App />);
+    await act(async () => {
+      treeRef.current!.select("1");
+      treeRef.current!.selectMulti("2");
+    });
+
+    await dragRow("Root");
+    const selected = onParentDragEnd.mock.calls[0][0] as DragEndEvent;
+    expect(selected.active.data.current).toEqual(
+      expect.objectContaining({ treeId: "backlog", id: "1", dragIds: ["1", "2"] }),
+    );
+
+    await act(async () => {
+      treeRef.current!.deselectAll();
+    });
+    await dragRow("Child A");
+    const unselected = onParentDragEnd.mock.calls[1][0] as DragEndEvent;
+    expect(unselected.active.data.current).toEqual(
+      expect.objectContaining({ id: "2", dragIds: ["2"] }),
+    );
+  });
+
+  test("externalDndContext outside a DndContext explains the cause", () => {
+    const error = jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect(() =>
+        render(
+          <Tree<Datum> data={data} rowHeight={24} externalDndContext>
+            {Node}
+          </Tree>,
+        ),
+      ).toThrow(/<Tree externalDndContext> must be rendered inside a @dnd-kit <DndContext>/);
+    } finally {
+      error.mockRestore();
+    }
+  });
+
+  test("warns when two trees in one DndContext share a dndId, not across contexts", () => {
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const { unmount } = render(
+        <>
+          <DndContext>
+            <Tree<Datum> data={data} rowHeight={24} dndId="files" externalDndContext>
+              {Node}
+            </Tree>
+          </DndContext>
+          <DndContext>
+            <Tree<Datum> data={data} rowHeight={24} dndId="files" externalDndContext>
+              {Node}
+            </Tree>
+          </DndContext>
+        </>,
+      );
+      expect(warn).not.toHaveBeenCalled();
+      unmount();
+
+      render(
+        <DndContext>
+          <Tree<Datum> data={data} rowHeight={24} dndId="files" externalDndContext>
+            {Node}
+          </Tree>
+          <Tree<Datum> data={data} rowHeight={24} dndId="files" externalDndContext>
+            {Node}
+          </Tree>
+        </DndContext>,
+      );
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0][0]).toMatch(/dndId="files"/);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  test("standalone trees keep unique, valid dnd-kit DOM ids whatever their dndId", () => {
+    render(
+      <>
+        <Tree<Datum> data={data} rowHeight={24} dndId="my files">
+          {Node}
+        </Tree>
+        <Tree<Datum> data={data} rowHeight={24} dndId="my files">
+          {Node}
+        </Tree>
+      </>,
+    );
+    const ids = Array.from(
+      new Set(
+        screen
+          .getAllByRole("treeitem")
+          .map((row) => row.getAttribute("aria-describedby"))
+          .filter((id): id is string => id !== null),
+      ),
+    );
+    expect(ids).toHaveLength(2);
+    for (const id of ids) expect(id).not.toMatch(/\s/);
+  });
+
+  test("a TreeApi constructed without a dndId gets a generated one", () => {
+    const store = undefined as unknown as ConstructorParameters<typeof TreeApi>[0];
+    const list = { current: null };
+    const listEl = { current: null };
+    const a = new TreeApi<Datum>(store, { data }, list, listEl);
+    const b = new TreeApi<Datum>(store, { data }, list, listEl);
+    expect(a.dndId).toEqual(expect.any(String));
+    expect(a.dndId).not.toBe(b.dndId);
+  });
+});

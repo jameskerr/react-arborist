@@ -45,7 +45,10 @@ describe("dnd-protocol", () => {
     const fakeNode = {
       id: "n1",
       data: { id: "n1", name: "Item 1" },
-      tree: external,
+      tree: {
+        ...external,
+        dragIdsFor: (id: string) => (id === "n1" ? ["n1", "n2"] : [id]),
+      },
     } as unknown as NodeApi<{ id: string; name: string }>;
     const elRef = { current: null };
 
@@ -55,6 +58,7 @@ describe("dnd-protocol", () => {
       data: {
         treeId: "backlog",
         id: "n1",
+        dragIds: ["n1", "n2"],
         node: fakeNode,
         data: { id: "n1", name: "Item 1" },
       },
@@ -128,5 +132,49 @@ describe("dnd-protocol", () => {
     expect(announcements.onDragCancel({ active: unmountedExternal, over: null })).toBe(
       "Cancelled dragging item-15.",
     );
+  });
+});
+
+describe("namespaced ids", () => {
+  const scope = (dndId: string) => ({ dndId, usesExternalDndContext: true });
+
+  test("round-trip node ids, including ones that look like markers", () => {
+    for (const nodeId of ["1", "section:outer", "a:node:b", ""]) {
+      const id = nodeDndId(scope("t"), nodeId);
+      expect(parseNodeDndId(scope("t"), id)).toBe(nodeId);
+    }
+  });
+
+  test("a node whose id ends in :outer is not an outer drop", () => {
+    const node = nodeDndId(scope("t"), "section:outer");
+    expect(isOuterDropId(scope("t"), node)).toBe(false);
+    expect(isOuterDropId(scope("t"), outerDropId(scope("t")))).toBe(true);
+    const label = treeAccessibility.announcements!.onDragStart!({
+      active: { id: node, data: { current: undefined } } as unknown as Active,
+    });
+    expect(label).toBe("Picked up section:outer.");
+  });
+
+  test("a tree id that is a prefix of another never claims its drags", () => {
+    const id = nodeDndId(scope("a:node:b"), "1");
+    expect(parseNodeDndId(scope("a"), id)).toBeNull();
+    expect(parseNodeDndId(scope("a:node:b"), id)).toBe("1");
+    expect(parseNodeDndId(scope("a:node:b"), nodeDndId(scope("a"), "b:node:1"))).toBeNull();
+  });
+
+  test("tree ids containing colons, like React 18.2 useId(), work", () => {
+    const id = nodeDndId(scope(":r0:"), "1");
+    expect(parseNodeDndId(scope(":r0:"), id)).toBe("1");
+    expect(parseNodeDndId(scope(":r1:"), id)).toBeNull();
+    expect(isOuterDropId(scope(":r0:"), outerDropId(scope(":r0:")))).toBe(true);
+  });
+
+  test("malformed keys fall back to the raw id in announcements", () => {
+    for (const key of ["__react_arborist__:", "__react_arborist__:x:a:node:1", "plain"]) {
+      const text = treeAccessibility.announcements!.onDragStart!({
+        active: { id: key, data: { current: undefined } } as unknown as Active,
+      });
+      expect(text).toBe(`Picked up ${key}.`);
+    }
   });
 });
