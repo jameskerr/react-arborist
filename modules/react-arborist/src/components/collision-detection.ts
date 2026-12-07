@@ -5,15 +5,23 @@ import {
   pointerWithin,
 } from "@dnd-kit/core";
 import type { ClientRect } from "@dnd-kit/core";
+import { ARBORIST_DROPPABLE } from "../dnd/dnd-ids.js";
 import type { XYCoord } from "../types/renderers.js";
 
 type TreeDroppableData = {
+  [ARBORIST_DROPPABLE]?: true;
   treeId?: string;
   isOuterDrop?: boolean;
 };
 
 function containerData(container?: DroppableContainer): TreeDroppableData | undefined {
   return container?.data.current as TreeDroppableData | undefined;
+}
+
+function isArboristDroppable(
+  data: TreeDroppableData | undefined,
+): data is TreeDroppableData & { [ARBORIST_DROPPABLE]: true; treeId: string } {
+  return Boolean(data?.[ARBORIST_DROPPABLE] && data.treeId !== undefined);
 }
 
 function isInside(rect: ClientRect, point: XYCoord) {
@@ -23,9 +31,11 @@ function isInside(rect: ClientRect, point: XYCoord) {
 }
 
 /** Collision detection for react-arborist: prefers each tree's row droppables over
- * its outer list droppable, prioritizes tree droppables over overlapping external
- * droppables, and clips rows to each tree's visible list rect. Because every tree
- * droppable outranks every external one, an external droppable drawn inside a row
+ * its outer list droppable, prioritizes clipped tree droppables over overlapping
+ * external droppables, and clips rows to each tree's visible list rect. Rows from
+ * a tree without a registered listEl (unclipped) are ranked after external droppables
+ * so hidden overscan rows cannot steal drops from external targets. Because clipped
+ * tree droppables outrank external ones, an external droppable drawn inside a row
  * can never be the `over` target; place external droppables outside the trees. */
 export const treeCollisionDetection: CollisionDetection = (args) => {
   const collisions = pointerWithin(args);
@@ -36,7 +46,7 @@ export const treeCollisionDetection: CollisionDetection = (args) => {
   for (const container of args.droppableContainers) {
     containerById.set(container.id, container);
     const data = containerData(container);
-    if (data?.isOuterDrop && data.treeId !== undefined) {
+    if (isArboristDroppable(data) && data.isOuterDrop) {
       const rect = args.droppableRects.get(container.id);
       if (rect) outerRects.set(data.treeId, rect);
     }
@@ -49,7 +59,7 @@ export const treeCollisionDetection: CollisionDetection = (args) => {
      own list container too, while leaving external droppables untouched. */
   const clipped = collisions.filter((c) => {
     const data = containerData(containerById.get(c.id));
-    if (data?.treeId === undefined || data.isOuterDrop) return true;
+    if (!isArboristDroppable(data) || data.isOuterDrop) return true;
     const listRect = outerRects.get(data.treeId);
     if (!listRect) return true;
     return Boolean(args.pointerCoordinates && isInside(listRect, args.pointerCoordinates));
@@ -58,27 +68,30 @@ export const treeCollisionDetection: CollisionDetection = (args) => {
   const treesWithRowCollision = new Set<string>();
   for (const c of clipped) {
     const data = containerData(containerById.get(c.id));
-    if (data?.treeId !== undefined && !data.isOuterDrop) {
+    if (isArboristDroppable(data) && !data.isOuterDrop) {
       treesWithRowCollision.add(data.treeId);
     }
   }
 
-  /* Keep tree droppables ahead of overlapping external droppables (such as a
-     parent container panel or an adjacent drop widget), with rows before each
-     tree's outer fallback, so outer droppables never steal drops inside a tree. */
+  /* Keep clipped tree droppables ahead of overlapping external droppables,
+     with rows before each tree's outer fallback. Unclipped rows (when a custom
+     renderContainer omits tree.listEl) rank after external droppables so hidden
+     overscan rows cannot steal drops from adjacent external targets. */
   const treeRows: typeof clipped = [];
   const treeOuters: typeof clipped = [];
   const external: typeof clipped = [];
+  const unclippedTreeRows: typeof clipped = [];
   for (const c of clipped) {
     const data = containerData(containerById.get(c.id));
-    if (data?.treeId !== undefined && data.isOuterDrop) {
+    if (isArboristDroppable(data) && data.isOuterDrop) {
       if (!treesWithRowCollision.has(data.treeId)) treeOuters.push(c);
-    } else if (data?.treeId !== undefined) {
-      treeRows.push(c);
+    } else if (isArboristDroppable(data)) {
+      if (outerRects.has(data.treeId)) treeRows.push(c);
+      else unclippedTreeRows.push(c);
     } else {
       external.push(c);
     }
   }
 
-  return [...treeRows, ...treeOuters, ...external];
+  return [...treeRows, ...treeOuters, ...external, ...unclippedTreeRows];
 };

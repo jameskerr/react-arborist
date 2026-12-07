@@ -1,6 +1,9 @@
 import type { UniqueIdentifier } from "@dnd-kit/core";
 
 export const OUTER_DROP_ID = "__REACT_ARBORIST_OUTER_DROP__";
+/** Internal marker distinguishing react-arborist's own droppables from user
+ * droppables that happen to carry fields like `treeId` in `data.current`. */
+export const ARBORIST_DROPPABLE = Symbol("react-arborist-droppable");
 const DND_PREFIX = "__react_arborist__:";
 const NODE_MARKER = ":node:";
 const OUTER_SUFFIX = ":outer";

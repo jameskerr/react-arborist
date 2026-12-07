@@ -1,7 +1,7 @@
 import { MutableRefObject, useEffect } from "react";
 import { useDroppable } from "@dnd-kit/core";
 import { useTreeApi } from "../context.js";
-import { outerDropId } from "./dnd-ids.js";
+import { ARBORIST_DROPPABLE, outerDropId } from "./dnd-ids.js";
 
 type Listener<T> = (value: T | null) => void;
 const refListeners = new WeakMap<MutableRefObject<unknown>, Set<Listener<unknown>>>();
@@ -43,6 +43,7 @@ export function useOuterDrop() {
   const { setNodeRef } = useDroppable({
     id: outerDropId(tree.dndId, tree.usesExternalDndContext),
     data: {
+      [ARBORIST_DROPPABLE]: true,
       treeId: tree.dndId,
       isOuterDrop: true,
     },
