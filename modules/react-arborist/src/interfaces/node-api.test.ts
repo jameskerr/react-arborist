@@ -5,7 +5,7 @@ import { TreeApi } from "./tree-api.js";
 
 function setupApi(props: TreeProps<any>) {
   const store = createStore(rootReducer);
-  return new TreeApi(store, props, { current: null }, { current: null });
+  return new TreeApi(store, props, { current: null }, { current: null }, "test-tree");
 }
 
 const data = [{ id: "folder", children: [{ id: "child" }] }, { id: "leaf" }];

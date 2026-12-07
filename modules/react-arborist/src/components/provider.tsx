@@ -1,4 +1,5 @@
 import {
+  Component,
   ReactNode,
   useEffect,
   useId,
@@ -20,6 +21,8 @@ import {
   SensorDescriptor,
   SensorOptions,
   TouchSensor,
+  useDndContext,
+  useDndMonitor,
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
@@ -32,8 +35,9 @@ import { Actions, rootReducer, RootState } from "../state/root-reducer.js";
 import { actions as visibility } from "../state/open-slice.js";
 import { TreeProps } from "../types/tree-props.js";
 import { treeCollisionDetection } from "./collision-detection.js";
+import { isOuterDropId, parseNodeDndId } from "../dnd/dnd-ids.js";
 import { useDragHandlers } from "../dnd/use-drag-handlers.js";
-import { createObservableRef, OUTER_DROP_ID } from "../dnd/outer-drop-hook.js";
+import { createObservableRef } from "../dnd/outer-drop-hook.js";
 
 type Props<T> = {
   treeProps: TreeProps<T>;
@@ -61,8 +65,8 @@ const TOUCH_SENSOR_OPTIONS = {
    of which fits a pointer-only tree. Use the node's data.name (what the default
    renderer shows) and fall back to the id for custom data shapes. */
 function nodeName<T>(tree: TreeApi<T>, id: UniqueIdentifier): string {
-  const key = String(id);
-  if (key === OUTER_DROP_ID) return "the end of the list";
+  if (isOuterDropId(tree.dndId, id, tree.usesExternalDndContext)) return "the end of the list";
+  const key = parseNodeDndId(tree.dndId, id, tree.usesExternalDndContext) ?? String(id);
   const data = tree.get(key)?.data;
   if (data && typeof data === "object" && "name" in data) {
     const name = data.name;
@@ -120,7 +124,10 @@ function StandaloneDndContext<T>({
     useSensor(TouchSensor, TOUCH_SENSOR_OPTIONS),
   );
 
-  const dndId = useId();
+  /* dnd-kit derives DOM ids (aria-describedby, the live region) from this id, so
+     it has to be unique per rendered context. dndId only has to be unique within a
+     shared context, and may contain characters that are invalid in an id. */
+  const contextId = useId();
   const sensors = treeProps.sensors ?? defaultSensors;
   const accessibility = useMemo(
     () => treeProps.accessibility ?? defaultAccessibility(tree),
@@ -129,7 +136,7 @@ function StandaloneDndContext<T>({
 
   return (
     <DndKitContext
-      id={dndId}
+      id={contextId}
       sensors={sensors}
       accessibility={accessibility}
       collisionDetection={treeCollisionDetection}
@@ -142,6 +149,74 @@ function StandaloneDndContext<T>({
       {children}
     </DndKitContext>
   );
+}
+
+/* Trees registered per shared <DndContext>, keyed by that context's (stable)
+   draggableNodes map, so the same dndId in two separate contexts is fine. */
+const dndIdsByContext = new WeakMap<object, Map<string, number>>();
+
+/* dnd-kit's useDndMonitor throws a generic message from an effect when there is
+   no <DndContext>, which never mentions the prop that caused it. */
+class MissingDndContextBoundary extends Component<
+  { children: ReactNode },
+  { error: Error | null }
+> {
+  state: { error: Error | null } = { error: null };
+
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+
+  render() {
+    const { error } = this.state;
+    if (!error) return this.props.children;
+    if (/useDndMonitor must be used/.test(error.message)) {
+      throw new Error(
+        "react-arborist: <Tree externalDndContext> must be rendered inside a @dnd-kit <DndContext>. Wrap the tree in a <DndContext>, or remove the externalDndContext prop.",
+      );
+    }
+    throw error;
+  }
+}
+
+function ExternalDndMonitor({
+  dndId,
+  children,
+  onDragStart,
+  onDragMove,
+  onDragOver,
+  onDragEnd,
+  onDragCancel,
+}: {
+  dndId: string;
+  children: ReactNode;
+  onDragStart: (e: DragStartEvent) => void;
+  onDragMove: (e: DragMoveEvent) => void;
+  onDragOver: (e: DragOverEvent) => void;
+  onDragEnd: (e: DragEndEvent) => void;
+  onDragCancel: (e: DragCancelEvent) => void;
+}) {
+  const { draggableNodes } = useDndContext();
+  useEffect(() => {
+    const ids = dndIdsByContext.get(draggableNodes) ?? new Map<string, number>();
+    dndIdsByContext.set(draggableNodes, ids);
+    const count = (ids.get(dndId) ?? 0) + 1;
+    ids.set(dndId, count);
+    if (count > 1) {
+      console.warn(
+        `react-arborist: more than one <Tree externalDndContext> in this <DndContext> uses dndId=${JSON.stringify(dndId)}. Their draggable and droppable ids collide, so give each tree a unique dndId.`,
+      );
+    }
+    return () => {
+      ids.set(dndId, (ids.get(dndId) ?? 1) - 1);
+    };
+  }, [draggableNodes, dndId]);
+  const monitor = useMemo(
+    () => ({ onDragStart, onDragMove, onDragOver, onDragEnd, onDragCancel }),
+    [onDragStart, onDragMove, onDragOver, onDragEnd, onDragCancel],
+  );
+  useDndMonitor(monitor);
+  return <>{children}</>;
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -215,9 +290,12 @@ export function TreeProvider<T>({ treeProps, imperativeHandle, children }: Props
     store.current.getState,
   );
 
+  const reactId = useId();
+  const dndId = useRef(stableTreeProps.dndId || reactId).current;
+
   /* The tree api object is stable. */
   const api = useMemo(() => {
-    return new TreeApi<T>(store.current, stableTreeProps, list, listEl);
+    return new TreeApi<T>(store.current, stableTreeProps, list, listEl, dndId);
   }, []);
 
   /* Make sure the tree instance stays in sync without a variable-length useMemo dependency array. */
@@ -278,17 +356,32 @@ export function TreeProvider<T>({ treeProps, imperativeHandle, children }: Props
       <DataUpdatesContext.Provider value={updateCount.current}>
         <NodesContext.Provider value={state.nodes}>
           <DndContext.Provider value={state.dnd}>
-            <StandaloneDndContext
-              tree={api}
-              treeProps={stableTreeProps}
-              onDragStart={onDragStart}
-              onDragMove={onDragMove}
-              onDragOver={onDragOver}
-              onDragEnd={onDragEnd}
-              onDragCancel={onDragCancel}
-            >
-              {children}
-            </StandaloneDndContext>
+            {api.usesExternalDndContext ? (
+              <MissingDndContextBoundary>
+                <ExternalDndMonitor
+                  dndId={api.dndId}
+                  onDragStart={onDragStart}
+                  onDragMove={onDragMove}
+                  onDragOver={onDragOver}
+                  onDragEnd={onDragEnd}
+                  onDragCancel={onDragCancel}
+                >
+                  {children}
+                </ExternalDndMonitor>
+              </MissingDndContextBoundary>
+            ) : (
+              <StandaloneDndContext
+                tree={api}
+                treeProps={stableTreeProps}
+                onDragStart={onDragStart}
+                onDragMove={onDragMove}
+                onDragOver={onDragOver}
+                onDragEnd={onDragEnd}
+                onDragCancel={onDragCancel}
+              >
+                {children}
+              </StandaloneDndContext>
+            )}
           </DndContext.Provider>
         </NodesContext.Provider>
       </DataUpdatesContext.Provider>

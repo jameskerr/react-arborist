@@ -15,7 +15,7 @@ import { actions as dndActions } from "../state/dnd-slice.js";
 import { computeDrop } from "./compute-drop.js";
 import type { Measurable } from "./compute-drop.js";
 import type { XYCoord } from "../types/renderers.js";
-import { OUTER_DROP_ID } from "./outer-drop-hook.js";
+import { isOuterDropId, parseNodeDndId } from "./dnd-ids.js";
 
 type HoverTarget = {
   element: Measurable;
@@ -25,13 +25,12 @@ type HoverTarget = {
 };
 
 /* What the pointer is over, resolved to the element to measure against and the
-   row whose edges decide the drop. Null when the target can't be measured. */
+   row whose edges decide the drop. Null when the target can't be measured or
+   belongs to another tree / external droppable. */
 function hoverTarget<T>(api: TreeApi<T>, over: DragMoveEvent["over"]): HoverTarget | null {
   if (!over) return null;
 
-  const overId = String(over.id);
-
-  if (overId === OUTER_DROP_ID) {
+  if (isOuterDropId(api.dndId, over.id, api.usesExternalDndContext)) {
     const element = api.listEl.current;
     if (!element) return null;
     return {
@@ -42,6 +41,8 @@ function hoverTarget<T>(api: TreeApi<T>, over: DragMoveEvent["over"]): HoverTarg
     };
   }
 
+  const overId = parseNodeDndId(api.dndId, over.id, api.usesExternalDndContext);
+  if (overId === null) return null;
   const node = api.get(overId);
   /* useDropHook always puts the row's element ref on the droppable's data, so a
      row that reports itself as `over` has a live element. */
@@ -115,8 +116,9 @@ export function useDragHandlers<T>(api: TreeApi<T>, store: Store<RootState, Acti
 
   const onDragStart = useCallback(
     (event: DragStartEvent) => {
-      const id = String(event.active.id);
-      const dragIds = api.isSelected(id) ? Array.from(api.selectedIds) : [id];
+      const id = parseNodeDndId(api.dndId, event.active.id, api.usesExternalDndContext);
+      if (id === null) return;
+      const dragIds = api.dragIdsFor(id);
       store.dispatch(dndActions.dragStart(id, dragIds));
       /* pointerRef stays null until a real pointer event arrives, so a flick
          with no move still measures against activator + delta. */
@@ -127,9 +129,10 @@ export function useDragHandlers<T>(api: TreeApi<T>, store: Store<RootState, Acti
 
   const onDragMove = useCallback(
     (event: DragMoveEvent) => {
+      if (parseNodeDndId(api.dndId, event.active.id, api.usesExternalDndContext) === null) return;
       updateHover(event.over, mouseFrom(event));
     },
-    [mouseFrom, updateHover],
+    [api.dndId, api.usesExternalDndContext, mouseFrom, updateHover],
   );
 
   /* dnd-kit updates `over` inside onDragOver after onDragMove runs on the
@@ -137,13 +140,15 @@ export function useDragHandlers<T>(api: TreeApi<T>, store: Store<RootState, Acti
      keep the drop cursor aligned without lagging one event behind. */
   const onDragOver = useCallback(
     (event: DragOverEvent) => {
+      if (parseNodeDndId(api.dndId, event.active.id, api.usesExternalDndContext) === null) return;
       updateHover(event.over, mouseFrom(event));
     },
-    [mouseFrom, updateHover],
+    [api.dndId, api.usesExternalDndContext, mouseFrom, updateHover],
   );
 
   const onDragEnd = useCallback(
     (event: DragEndEvent) => {
+      if (parseNodeDndId(api.dndId, event.active.id, api.usesExternalDndContext) === null) return;
       /* Read the pointer before teardown: stopTracking() clears pointerRef, and
          the event's delta is scroll-adjusted, so reading it afterwards would
          measure the drop from the wrong place when the list auto-scrolled. */
@@ -160,7 +165,8 @@ export function useDragHandlers<T>(api: TreeApi<T>, store: Store<RootState, Acti
   );
 
   const onDragCancel = useCallback(
-    (_event: DragCancelEvent) => {
+    (event: DragCancelEvent) => {
+      if (parseNodeDndId(api.dndId, event.active.id, api.usesExternalDndContext) === null) return;
       stopTracking();
       api.clearHover();
       api.redrawList();

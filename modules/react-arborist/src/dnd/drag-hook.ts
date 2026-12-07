@@ -3,6 +3,7 @@ import { useDraggable } from "@dnd-kit/core";
 import type { DraggableAttributes } from "@dnd-kit/core";
 import { useTreeApi } from "../context.js";
 import type { NodeApi } from "../interfaces/node-api.js";
+import { nodeDndId } from "./dnd-ids.js";
 
 /* A node can start a drag only when it's draggable and not currently being
    renamed. Without the editing guard, dragging inside the rename input would
@@ -28,13 +29,15 @@ export type DragHook = {
 export function useDragHook<T>(node: NodeApi<T>): DragHook {
   const tree = useTreeApi<T>();
   const isEnabled = canDragNode(node);
-  const usesDefaultSensors = !tree.props.sensors;
+  const usesDefaultSensors = !tree.props.sensors && !tree.usesExternalDndContext;
 
   const { attributes, listeners, setNodeRef, setActivatorNodeRef } = useDraggable({
-    id: node.id,
+    id: nodeDndId(tree.dndId, node.id, tree.usesExternalDndContext),
     disabled: !isEnabled,
     data: {
+      treeId: tree.dndId,
       id: node.id,
+      dragIds: tree.dragIdsFor(node.id),
       node,
       data: node.data,
     },

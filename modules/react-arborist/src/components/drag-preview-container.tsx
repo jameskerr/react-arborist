@@ -1,13 +1,14 @@
 import { useMemo } from "react";
 import { DragOverlay, useDndContext } from "@dnd-kit/core";
 import { useNodesContext, useTreeApi } from "../context.js";
+import { parseNodeDndId } from "../dnd/dnd-ids.js";
 import { DefaultDragPreview } from "./default-drag-preview.js";
 
 export function DragPreviewContainer() {
   const tree = useTreeApi();
   const nodes = useNodesContext();
   const { active } = useDndContext();
-  const id = active ? String(active.id) : null;
+  const id = active ? parseNodeDndId(tree.dndId, active.id, tree.usesExternalDndContext) : null;
   const selected = nodes.drag.selectedIds;
   const dragIds = useMemo(() => (selected.length > 0 ? selected : id ? [id] : []), [selected, id]);
 
@@ -21,8 +22,8 @@ export function DragPreviewContainer() {
     [DragPreview, id, dragIds],
   );
 
-  /* DragOverlay only renders its children while a drag is active, so there is
-     nothing to show once `active` is null. */
-  if (!active) return null;
+  /* Mount DragOverlay only when this tree owns the active drag so sibling
+     trees or external draggables in a shared DndContext never mirror it. */
+  if (!id) return null;
   return <DragOverlay dropAnimation={null}>{preview}</DragOverlay>;
 }

@@ -27,6 +27,13 @@ import { createIndex } from "../data/create-index.js";
 import { DEFAULT_HEIGHT, HeightPlan, resolveTreeHeight } from "../hooks/use-tree-height.js";
 
 const { safeRun } = utils;
+
+let generatedDndIds = 0;
+function generateDndId() {
+  generatedDndIds += 1;
+  return `tree-${generatedDndIds}`;
+}
+
 export class TreeApi<T> {
   static editPromise: null | ((args: EditResult) => void);
   root: NodeApi<T>;
@@ -59,13 +66,21 @@ export class TreeApi<T> {
      the browser has to resolve. Written by the default container's layout
      effect and resize observer, never during render. */
   private measuredHeight: number | null = null;
+  /** Whether this tree participates in an ancestor DndContext rather than
+   * mounting its own. Latched once at construction so toggling the prop later
+   * cannot unmount the tree mid-session. */
+  public readonly usesExternalDndContext: boolean;
 
+  /* A TreeApi built without a dndId (it is optional, so code that constructs one
+     directly keeps compiling) gets a generated one. */
   constructor(
     public store: Store<RootState, Actions>,
     public props: TreeProps<T>,
     public list: MutableRefObject<FixedSizeList | VariableSizeList | null>,
     public listEl: MutableRefObject<HTMLDivElement | null>,
+    public readonly dndId: string = generateDndId(),
   ) {
+    this.usesExternalDndContext = Boolean(props.externalDndContext);
     /* Changes here must also be made in update() */
     this.root = createRoot<T>(this);
     const { list: visibleNodes, matchCount } = createList<T>(this);
@@ -627,6 +642,13 @@ export class TreeApi<T> {
 
   get cursorOverFolder() {
     return this.state.dnd.cursor.type === "highlight";
+  }
+
+  /** The ids a drag started on `id` carries: the whole selection when `id` is
+   * selected, otherwise just `id`.
+   * @internal */
+  dragIdsFor(id: string): string[] {
+    return this.isSelected(id) ? Array.from(this.selectedIds) : [id];
   }
 
   get dragNodes() {
