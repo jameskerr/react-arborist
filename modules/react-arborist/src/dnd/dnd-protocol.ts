@@ -10,6 +10,9 @@ import type { NodeApi } from "../interfaces/node-api.js";
 import type { TreeApi } from "../interfaces/tree-api.js";
 
 export const OUTER_DROP_ID = "__REACT_ARBORIST_OUTER_DROP__";
+/** Internal marker distinguishing react-arborist's own droppables from user
+ * droppables that happen to carry fields like `treeId` in `data.current`. */
+export const ARBORIST_DROPPABLE = Symbol("react-arborist-droppable");
 const DND_PREFIX = "__react_arborist__:";
 const NODE_MARKER = ":node:";
 const OUTER_SUFFIX = ":outer";
@@ -27,6 +30,7 @@ export type TreeNodeDraggableData<T = unknown> = {
 };
 
 export type TreeNodeDroppableData<T = unknown> = {
+  [ARBORIST_DROPPABLE]: true;
   treeId: string;
   id: string;
   node: NodeApi<T>;
@@ -35,11 +39,18 @@ export type TreeNodeDroppableData<T = unknown> = {
 };
 
 export type TreeOuterDroppableData = {
+  [ARBORIST_DROPPABLE]: true;
   treeId: string;
   isOuterDrop: true;
 };
 
 export type TreeDroppableData = Partial<TreeNodeDroppableData & TreeOuterDroppableData>;
+
+export function isArboristDroppable(
+  data: TreeDroppableData | undefined,
+): data is TreeDroppableData & { [ARBORIST_DROPPABLE]: true; treeId: string } {
+  return Boolean(data?.[ARBORIST_DROPPABLE] && data.treeId !== undefined);
+}
 
 /* A namespaced key is `<prefix><treeId.length>:<treeId><rest>`. Writing the
    length of the tree id first makes the id unambiguous to parse: dndId values
@@ -121,6 +132,7 @@ export function createNodeDroppable<T>(
   return {
     id: nodeDndId(node.tree, node.id),
     data: {
+      [ARBORIST_DROPPABLE]: true,
       treeId: node.tree.dndId,
       id: node.id,
       node,
@@ -138,6 +150,7 @@ export function createOuterDroppable(scope: DndScope): {
   return {
     id: outerDropId(scope),
     data: {
+      [ARBORIST_DROPPABLE]: true,
       treeId: scope.dndId,
       isOuterDrop: true,
     },

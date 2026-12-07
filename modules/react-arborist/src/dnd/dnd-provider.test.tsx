@@ -31,7 +31,7 @@ import { Tree } from "../components/tree.js";
 import { useTreeApi } from "../context.js";
 import { TreeApi } from "../interfaces/tree-api.js";
 import { DragPreviewProps, NodeRendererProps } from "../types/renderers.js";
-import { nodeDndId, outerDropId, treeAccessibility } from "./dnd-protocol.js";
+import { ARBORIST_DROPPABLE, nodeDndId, outerDropId, treeAccessibility } from "./dnd-protocol.js";
 
 type Datum = { id: string; name: string; children?: Datum[] };
 
@@ -502,7 +502,7 @@ describe("DndProvider / DndContext integration", () => {
         {
           id: outer1,
           key: outer1,
-          data: { current: { treeId: "tree-1", isOuterDrop: true } },
+          data: { current: { [ARBORIST_DROPPABLE]: true, treeId: "tree-1", isOuterDrop: true } },
           disabled: false,
           node: { current: null },
           rect: { current: null },
@@ -510,7 +510,7 @@ describe("DndProvider / DndContext integration", () => {
         {
           id: row1,
           key: row1,
-          data: { current: { treeId: "tree-1" } },
+          data: { current: { [ARBORIST_DROPPABLE]: true, treeId: "tree-1" } },
           disabled: false,
           node: { current: null },
           rect: { current: null },
@@ -546,7 +546,7 @@ describe("DndProvider / DndContext integration", () => {
           {
             id: outer1,
             key: outer1,
-            data: { current: { treeId: "tree-1", isOuterDrop: true } },
+            data: { current: { [ARBORIST_DROPPABLE]: true, treeId: "tree-1", isOuterDrop: true } },
             disabled: false,
             node: { current: null },
             rect: { current: null },
@@ -554,7 +554,7 @@ describe("DndProvider / DndContext integration", () => {
           {
             id: row0,
             key: row0,
-            data: { current: { treeId: "tree-1" } },
+            data: { current: { [ARBORIST_DROPPABLE]: true, treeId: "tree-1" } },
             disabled: false,
             node: { current: null },
             rect: { current: null },
@@ -580,7 +580,7 @@ describe("DndProvider / DndContext integration", () => {
           {
             id: outer1,
             key: outer1,
-            data: { current: { treeId: "tree-1", isOuterDrop: true } },
+            data: { current: { [ARBORIST_DROPPABLE]: true, treeId: "tree-1", isOuterDrop: true } },
             disabled: false,
             node: { current: null },
             rect: { current: null },
@@ -588,7 +588,7 @@ describe("DndProvider / DndContext integration", () => {
           {
             id: row1,
             key: row1,
-            data: { current: { treeId: "tree-1" } },
+            data: { current: { [ARBORIST_DROPPABLE]: true, treeId: "tree-1" } },
             disabled: false,
             node: { current: null },
             rect: { current: null },
@@ -607,7 +607,7 @@ describe("DndProvider / DndContext integration", () => {
         {
           id: outer1,
           key: outer1,
-          data: { current: { treeId: "tree-1", isOuterDrop: true } },
+          data: { current: { [ARBORIST_DROPPABLE]: true, treeId: "tree-1", isOuterDrop: true } },
           disabled: false,
           node: { current: null },
           rect: { current: null },
@@ -615,7 +615,7 @@ describe("DndProvider / DndContext integration", () => {
         {
           id: row1,
           key: row1,
-          data: { current: { treeId: "tree-1" } },
+          data: { current: { [ARBORIST_DROPPABLE]: true, treeId: "tree-1" } },
           disabled: false,
           node: { current: null },
           rect: { current: null },
@@ -649,7 +649,7 @@ describe("DndProvider / DndContext integration", () => {
           {
             id: outer1,
             key: outer1,
-            data: { current: { treeId: "tree-1", isOuterDrop: true } },
+            data: { current: { [ARBORIST_DROPPABLE]: true, treeId: "tree-1", isOuterDrop: true } },
             disabled: false,
             node: { current: null },
             rect: { current: null },
@@ -681,7 +681,7 @@ describe("DndProvider / DndContext integration", () => {
           {
             id: outer1,
             key: outer1,
-            data: { current: { treeId: "tree-1", isOuterDrop: true } },
+            data: { current: { [ARBORIST_DROPPABLE]: true, treeId: "tree-1", isOuterDrop: true } },
             disabled: false,
             node: { current: null },
             rect: { current: null },
@@ -689,7 +689,7 @@ describe("DndProvider / DndContext integration", () => {
           {
             id: row0,
             key: row0,
-            data: { current: { treeId: "tree-1" } },
+            data: { current: { [ARBORIST_DROPPABLE]: true, treeId: "tree-1" } },
             disabled: false,
             node: { current: null },
             rect: { current: null },
@@ -697,7 +697,7 @@ describe("DndProvider / DndContext integration", () => {
           {
             id: outer2,
             key: outer2,
-            data: { current: { treeId: "tree-2", isOuterDrop: true } },
+            data: { current: { [ARBORIST_DROPPABLE]: true, treeId: "tree-2", isOuterDrop: true } },
             disabled: false,
             node: { current: null },
             rect: { current: null },
@@ -705,7 +705,7 @@ describe("DndProvider / DndContext integration", () => {
           {
             id: tree2Row,
             key: tree2Row,
-            data: { current: { treeId: "tree-2" } },
+            data: { current: { [ARBORIST_DROPPABLE]: true, treeId: "tree-2" } },
             disabled: false,
             node: { current: null },
             rect: { current: null },
@@ -732,7 +732,7 @@ describe("DndProvider / DndContext integration", () => {
           {
             id: outer1,
             key: outer1,
-            data: { current: { treeId: "tree-1", isOuterDrop: true } },
+            data: { current: { [ARBORIST_DROPPABLE]: true, treeId: "tree-1", isOuterDrop: true } },
             disabled: false,
             node: { current: null },
             rect: { current: null },
@@ -740,7 +740,7 @@ describe("DndProvider / DndContext integration", () => {
           {
             id: row0,
             key: row0,
-            data: { current: { treeId: "tree-1" } },
+            data: { current: { [ARBORIST_DROPPABLE]: true, treeId: "tree-1" } },
             disabled: false,
             node: { current: null },
             rect: { current: null },
@@ -788,7 +788,7 @@ describe("DndProvider / DndContext integration", () => {
         {
           id: outer1,
           key: outer1,
-          data: { current: { treeId: "tree-1", isOuterDrop: true } },
+          data: { current: { [ARBORIST_DROPPABLE]: true, treeId: "tree-1", isOuterDrop: true } },
           disabled: false,
           node: { current: null },
           rect: { current: null },
@@ -796,7 +796,7 @@ describe("DndProvider / DndContext integration", () => {
         {
           id: row1,
           key: row1,
-          data: { current: { treeId: "tree-1" } },
+          data: { current: { [ARBORIST_DROPPABLE]: true, treeId: "tree-1" } },
           disabled: false,
           node: { current: null },
           rect: { current: null },
@@ -832,6 +832,83 @@ describe("DndProvider / DndContext integration", () => {
         pointerCoordinates: { x: 260, y: 450 },
       });
       expect(overPanelOnly.map((c) => c.id)).toEqual(["panel"]);
+    });
+
+    test("does not clip or outrank an external droppable that sets data.treeId", () => {
+      const droppableRects = new Map([
+        [outer1, { top: 0, left: 0, right: 200, bottom: 200, width: 200, height: 200 }],
+        ["move-to-backlog", { top: 220, left: 0, right: 200, bottom: 300, width: 200, height: 80 }],
+      ]);
+
+      const collisions = treeCollisionDetection({
+        active: null as any,
+        collisionRect: null as any,
+        droppableContainers: [
+          {
+            id: outer1,
+            key: outer1,
+            data: { current: { [ARBORIST_DROPPABLE]: true, treeId: "tree-1", isOuterDrop: true } },
+            disabled: false,
+            node: { current: null },
+            rect: { current: null },
+          },
+          {
+            id: "move-to-backlog",
+            key: "move-to-backlog",
+            data: { current: { treeId: "tree-1" } },
+            disabled: false,
+            node: { current: null },
+            rect: { current: null },
+          },
+        ] as any,
+        droppableRects: droppableRects as any,
+        pointerCoordinates: { x: 50, y: 250 },
+      });
+
+      expect(collisions.map((c) => c.id)).toEqual(["move-to-backlog"]);
+    });
+
+    test("ranks unclipped tree rows (no registered outer droppable) after external droppables", () => {
+      const droppableRects = new Map([
+        [row1, { top: 0, left: 0, right: 200, bottom: 40, width: 200, height: 40 }],
+        ["archive", { top: 20, left: 0, right: 200, bottom: 100, width: 200, height: 80 }],
+      ]);
+      const containers = [
+        {
+          id: row1,
+          key: row1,
+          data: { current: { [ARBORIST_DROPPABLE]: true, treeId: "tree-1" } },
+          disabled: false,
+          node: { current: null },
+          rect: { current: null },
+        },
+        {
+          id: "archive",
+          key: "archive",
+          data: { current: {} },
+          disabled: false,
+          node: { current: null },
+          rect: { current: null },
+        },
+      ] as any;
+
+      const withExternal = treeCollisionDetection({
+        active: null as any,
+        collisionRect: null as any,
+        droppableContainers: containers,
+        droppableRects: droppableRects as any,
+        pointerCoordinates: { x: 50, y: 30 },
+      });
+      expect(withExternal.map((c) => c.id)).toEqual(["archive", row1]);
+
+      const rowOnly = treeCollisionDetection({
+        active: null as any,
+        collisionRect: null as any,
+        droppableContainers: containers,
+        droppableRects: droppableRects as any,
+        pointerCoordinates: { x: 50, y: 10 },
+      });
+      expect(rowOnly.map((c) => c.id)).toEqual([row1]);
     });
   });
 

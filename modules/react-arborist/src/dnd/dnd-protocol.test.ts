@@ -2,6 +2,7 @@ import type { Active, Over } from "@dnd-kit/core";
 import type { NodeApi } from "../interfaces/node-api.js";
 import type { TreeApi } from "../interfaces/tree-api.js";
 import {
+  ARBORIST_DROPPABLE,
   createNodeDraggable,
   createNodeDroppable,
   createOuterDroppable,
@@ -68,6 +69,7 @@ describe("dnd-protocol", () => {
     expect(droppable).toEqual({
       id: nodeDndId(external, "n1"),
       data: {
+        [ARBORIST_DROPPABLE]: true,
         treeId: "backlog",
         id: "n1",
         node: fakeNode,
@@ -83,6 +85,7 @@ describe("dnd-protocol", () => {
     expect(outer).toEqual({
       id: outerDropId(external),
       data: {
+        [ARBORIST_DROPPABLE]: true,
         treeId: "backlog",
         isOuterDrop: true,
       },
