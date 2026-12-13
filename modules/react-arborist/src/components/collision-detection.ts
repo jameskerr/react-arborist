@@ -5,24 +5,8 @@ import {
   pointerWithin,
 } from "@dnd-kit/core";
 import type { ClientRect } from "@dnd-kit/core";
-import { ARBORIST_DROPPABLE } from "../dnd/dnd-ids.js";
+import { isArboristDroppable, readDroppableData } from "../dnd/dnd-protocol.js";
 import type { XYCoord } from "../types/renderers.js";
-
-type TreeDroppableData = {
-  [ARBORIST_DROPPABLE]?: true;
-  treeId?: string;
-  isOuterDrop?: boolean;
-};
-
-function containerData(container?: DroppableContainer): TreeDroppableData | undefined {
-  return container?.data.current as TreeDroppableData | undefined;
-}
-
-function isArboristDroppable(
-  data: TreeDroppableData | undefined,
-): data is TreeDroppableData & { [ARBORIST_DROPPABLE]: true; treeId: string } {
-  return Boolean(data?.[ARBORIST_DROPPABLE] && data.treeId !== undefined);
-}
 
 function isInside(rect: ClientRect, point: XYCoord) {
   return (
@@ -45,7 +29,7 @@ export const treeCollisionDetection: CollisionDetection = (args) => {
   const outerRects = new Map<string, ClientRect>();
   for (const container of args.droppableContainers) {
     containerById.set(container.id, container);
-    const data = containerData(container);
+    const data = readDroppableData(container);
     if (isArboristDroppable(data) && data.isOuterDrop) {
       const rect = args.droppableRects.get(container.id);
       if (rect) outerRects.set(data.treeId, rect);
@@ -58,7 +42,7 @@ export const treeCollisionDetection: CollisionDetection = (args) => {
      hidden row from this tree. Require the pointer to be inside that tree's
      own list container too, while leaving external droppables untouched. */
   const clipped = collisions.filter((c) => {
-    const data = containerData(containerById.get(c.id));
+    const data = readDroppableData(containerById.get(c.id));
     if (!isArboristDroppable(data) || data.isOuterDrop) return true;
     const listRect = outerRects.get(data.treeId);
     if (!listRect) return true;
@@ -67,7 +51,7 @@ export const treeCollisionDetection: CollisionDetection = (args) => {
 
   const treesWithRowCollision = new Set<string>();
   for (const c of clipped) {
-    const data = containerData(containerById.get(c.id));
+    const data = readDroppableData(containerById.get(c.id));
     if (isArboristDroppable(data) && !data.isOuterDrop) {
       treesWithRowCollision.add(data.treeId);
     }
@@ -82,7 +66,7 @@ export const treeCollisionDetection: CollisionDetection = (args) => {
   const external: typeof clipped = [];
   const unclippedTreeRows: typeof clipped = [];
   for (const c of clipped) {
-    const data = containerData(containerById.get(c.id));
+    const data = readDroppableData(containerById.get(c.id));
     if (isArboristDroppable(data) && data.isOuterDrop) {
       if (!treesWithRowCollision.has(data.treeId)) treeOuters.push(c);
     } else if (isArboristDroppable(data)) {

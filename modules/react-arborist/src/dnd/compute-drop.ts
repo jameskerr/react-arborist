@@ -1,7 +1,11 @@
 import type { XYCoord } from "../types/renderers.js";
 import type { NodeApi } from "../interfaces/node-api.js";
 import { bound, indexOf, isClosed, isItem } from "../utils.js";
-import type { DropResult } from "./drop-hook.js";
+
+export type DropResult = {
+  parentId: string | null;
+  index: number | null;
+};
 
 /* The only DOM capability the drop maths needs. An element satisfies it, and so
    does a plain rect object, which keeps computeDrop testable without layout. */
