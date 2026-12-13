@@ -664,3 +664,65 @@ describe("tree.hover() reaches the store once per animation frame", () => {
     expect(api.willReceiveDrop("folder2")).toBe(false);
   });
 });
+
+describe("ids like toString aren't mistaken for nodes in the tree", () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  test("indexOf finds no row for them", () => {
+    const api = setupApi({ data: rowData });
+    expect(api.indexOf("toString")).toBeNull();
+    expect(api.indexOf("constructor")).toBeNull();
+  });
+
+  test("filtering hides nodes with those ids when they don't match", () => {
+    const data = [{ id: "toString" }, { id: "constructor" }, { id: "apple" }];
+    const api = setupApi({
+      data,
+      searchTerm: "apple",
+      searchMatch: (node, term) => node.id.includes(term),
+    });
+    expect(api.visibleNodes.map((n) => n.id)).toEqual(["apple"]);
+  });
+
+  test("folders with those ids follow openByDefault", () => {
+    const data = [
+      { id: "toString", children: [{ id: "a" }] },
+      { id: "constructor", children: [{ id: "b" }] },
+    ];
+    const api = setupApi({ data, openByDefault: false });
+    expect(api.isOpen("toString")).toBe(false);
+    expect(api.visibleNodes.map((n) => n.id)).toEqual(["toString", "constructor"]);
+  });
+
+  test("scrollTo does not scroll to them", async () => {
+    const store = createStore(rootReducer);
+    const list = { current: { scrollToItem: jest.fn() } as any };
+    const api = new TreeApi(store, { data: rowData }, list, { current: null });
+    api.scrollTo("toString");
+    // Lets a waitFor that resolved immediately run its .then.
+    await Promise.resolve();
+    expect(list.current.scrollToItem).not.toHaveBeenCalled();
+  });
+
+  test("a node with id __proto__ can be found, scrolled to and selected", async () => {
+    const store = createStore(rootReducer);
+    const list = { current: { scrollToItem: jest.fn() } as any };
+    const data = [{ id: "a" }, { id: "__proto__" }];
+    const api = new TreeApi(store, { data }, list, { current: null });
+    expect(api.get("__proto__")?.id).toBe("__proto__");
+    expect(api.indexOf("__proto__")).toBe(1);
+    await api.scrollTo("__proto__");
+    expect(list.current.scrollToItem).toHaveBeenCalledWith(1, "smart");
+    api.selectAll();
+    expect(api.isSelected("__proto__")).toBe(true);
+  });
+
+  test("a folder with id __proto__ opens, and the public maps keep their prototype", () => {
+    const api = setupApi({ data: [{ id: "__proto__", children: [] }], openByDefault: false });
+    api.open("__proto__");
+    expect(api.isOpen("__proto__")).toBe(true);
+    expect(api.idToIndex.hasOwnProperty("__proto__")).toBe(true);
+    expect(api.openState.hasOwnProperty("__proto__")).toBe(true);
+  });
+});

@@ -1,4 +1,5 @@
 import { ActionTypes } from "../types/utils.js";
+import { getOwn, setOwn } from "../utils.js";
 
 /* Types */
 export type OpenMap = { [id: string]: boolean };
@@ -27,14 +28,22 @@ export const actions = {
 
 /* Reducer */
 
+// A spread compiles to Object.assign, which would drop a "__proto__" key.
+function withOpen(state: OpenMap, id: string, open: boolean): OpenMap {
+  const next: OpenMap = {};
+  for (const key of Object.keys(state)) setOwn(next, key, state[key]);
+  setOwn(next, id, open);
+  return next;
+}
+
 function openMapReducer(state: OpenMap = {}, action: ActionTypes<typeof actions>) {
   if (action.type === "VISIBILITY_OPEN") {
-    return { ...state, [action.id]: true };
+    return withOpen(state, action.id, true);
   } else if (action.type === "VISIBILITY_CLOSE") {
-    return { ...state, [action.id]: false };
+    return withOpen(state, action.id, false);
   } else if (action.type === "VISIBILITY_TOGGLE") {
-    const prev = state[action.id];
-    return { ...state, [action.id]: !prev };
+    const prev = getOwn(state, action.id);
+    return withOpen(state, action.id, !prev);
   } else if (action.type === "VISIBILITY_CLEAR") {
     return {};
   } else {

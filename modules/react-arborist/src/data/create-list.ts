@@ -37,7 +37,7 @@ function flattenAndFilterTree<T>(
   root: NodeApi<T>,
   isMatch: (n: NodeApi<T>) => boolean,
 ): ListResult<T> {
-  const matches: Record<string, boolean> = {};
+  const matches = new Set<string>();
   const list: NodeApi<T>[] = [];
   let matchCount = 0;
 
@@ -45,10 +45,10 @@ function flattenAndFilterTree<T>(
     const yes = !node.isRoot && isMatch(node);
     if (yes) {
       matchCount++;
-      matches[node.id] = true;
+      matches.add(node.id);
       let parent = node.parent;
       while (parent) {
-        matches[parent.id] = true;
+        matches.add(parent.id);
         parent = parent.parent;
       }
     }
@@ -58,7 +58,7 @@ function flattenAndFilterTree<T>(
   }
 
   function collect(node: NodeApi<T>) {
-    if (node.level >= 0 && matches[node.id]) {
+    if (node.level >= 0 && matches.has(node.id)) {
       list.push(node);
     }
     if (node.isOpen) {

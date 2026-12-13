@@ -1,7 +1,7 @@
 import type React from "react";
 import type { NodeApi } from "../interfaces/node-api.js";
 import type { TreeApi } from "../interfaces/tree-api.js";
-import { focusNextElement, focusPrevElement } from "../utils.js";
+import { focusNextElement, focusPrevElement, getOwn } from "../utils.js";
 
 function isEditableTarget(target: EventTarget | null, currentTarget: EventTarget | null): boolean {
   return (
@@ -62,7 +62,9 @@ function handleBackspace<T>(_e: React.KeyboardEvent<HTMLElement>, tree: TreeApi<
      a search filter or collapsed folder so Backspace never deletes rows the
      user cannot see. Fall back to the focused row when no visible rows are
      selected. */
-  const visibleSelected = Array.from(tree.selectedIds).filter((id) => id in tree.idToIndex);
+  const visibleSelected = Array.from(tree.selectedIds).filter(
+    (id) => getOwn(tree.idToIndex, id) !== undefined,
+  );
   const ids = visibleSelected.length
     ? visibleSelected
     : tree.focusedNode
