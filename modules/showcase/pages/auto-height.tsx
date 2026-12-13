@@ -222,9 +222,10 @@ function Node({ node, style, dragHandle }: NodeRendererProps<Item>) {
         height: "100%",
         display: "flex",
         alignItems: "center",
-        paddingLeft: 8,
+        paddingLeft: Number(style.paddingLeft ?? 0) + 8,
         fontSize: 14,
         background: node.isSelected ? "#e0ecff" : undefined,
+        color: node.isSelected ? "#111" : undefined,
         cursor: "pointer",
       }}
       onClick={() => node.isInternal && node.toggle()}

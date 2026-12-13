@@ -17,6 +17,7 @@ function setupApi(props: TreeProps<any>) {
     {
       current: null,
     },
+    "test-tree",
   );
 }
 
