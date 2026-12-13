@@ -11,7 +11,7 @@ export function DefaultContainer() {
   const tree = useTreeApi();
   /* The element carries the height prop as CSS; the list inside it gets the
      pixel height that resolves to (tree.height). */
-  const { ref, plan } = useTreeHeight(tree);
+  const { ref, plan } = useTreeHeight(tree.layout);
   return (
     <div
       ref={ref}
