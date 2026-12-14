@@ -9,7 +9,7 @@ import {
 } from "react";
 import { FixedSizeList, VariableSizeList } from "react-window";
 import { createStore, Store } from "redux";
-import { DataUpdatesContext, DndContext, NodesContext, TreeApiContext } from "../context.js";
+import { DataUpdatesContext, TreeApiContext } from "../context.js";
 
 import { TreeApi } from "../interfaces/tree-api.js";
 import { initialState } from "../state/initial.js";
@@ -46,10 +46,10 @@ export function TreeProvider<T>({ treeProps, imperativeHandle, children }: Props
     // @ts-expect-error Redux 5 tightened createStore's PreloadedState generic; rootReducer is typed without it (v4-style).
     createStore(rootReducer, initialState(stableTreeProps)), // Migrate to configureStore to remove this.
   );
-  const state = useSyncExternalStore<RootState>(
+  const openState = useSyncExternalStore(
     store.current.subscribe,
-    store.current.getState,
-    store.current.getState,
+    () => store.current.getState().nodes.open,
+    () => store.current.getState().nodes.open,
   );
 
   const reactId = useId();
@@ -78,7 +78,7 @@ export function TreeProvider<T>({ treeProps, imperativeHandle, children }: Props
   useMemo(() => {
     updateCount.current += 1;
     api.update(api.props);
-  }, [state.nodes.open]);
+  }, [openState]);
 
   /* Drop any hover still waiting for an animation frame. */
   useEffect(
@@ -111,13 +111,9 @@ export function TreeProvider<T>({ treeProps, imperativeHandle, children }: Props
   return (
     <TreeApiContext.Provider value={api}>
       <DataUpdatesContext.Provider value={updateCount.current}>
-        <NodesContext.Provider value={state.nodes}>
-          <DndContext.Provider value={state.dnd}>
-            <TreeDndHost tree={api} treeProps={stableTreeProps}>
-              {children}
-            </TreeDndHost>
-          </DndContext.Provider>
-        </NodesContext.Provider>
+        <TreeDndHost tree={api} treeProps={stableTreeProps}>
+          {children}
+        </TreeDndHost>
       </DataUpdatesContext.Provider>
     </TreeApiContext.Provider>
   );

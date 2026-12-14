@@ -27,14 +27,23 @@ export const actions = {
     return { type: "DND_HOVERING" as const, parentId, index };
   },
   /* The consumer-facing destination (willReceiveDrop / dragDestinationParent).
-     Dispatched by tree.hover() only when the target is actually droppable, so
-     it never points somewhere canDrop()/the cursor forbids (#247). It lives in
-     this slice rather than in nodes.drag because every visible row consumes the
-     whole nodes state through NodesContext: a destination change there
-     re-rendered all of them, while only the two rows whose highlight moved care
-     (see useDestinationUpdates). */
+     Dispatched when the target is droppable, so it never points somewhere
+     canDrop()/the cursor forbids (#247). Subscriptions read it selectively per
+     row (see useDestinationUpdates). */
   setDestination(parentId: string | null, index: number | null) {
     return { type: "DND_DESTINATION" as const, parentId, index };
+  },
+  setHover(args: {
+    parentId?: string | null;
+    index?: number | null;
+    destinationParentId: string | null;
+    destinationIndex: number | null;
+    cursor?: Cursor;
+  }) {
+    return { type: "DND_SET_HOVER" as const, ...args };
+  },
+  clearHover() {
+    return { type: "DND_CLEAR_HOVER" as const };
   },
 };
 
@@ -91,6 +100,47 @@ export function reducer(
         state.destinationIndex === action.index
         ? state
         : { ...state, destinationParentId: action.parentId, destinationIndex: action.index };
+    case "DND_SET_HOVER": {
+      const parentId = action.parentId !== undefined ? action.parentId : state.parentId;
+      const index = action.index !== undefined ? action.index : state.index;
+      const cursor = action.cursor !== undefined ? action.cursor : state.cursor;
+      if (
+        state.parentId === parentId &&
+        state.index === index &&
+        state.destinationParentId === action.destinationParentId &&
+        state.destinationIndex === action.destinationIndex &&
+        isSameCursor(state.cursor, cursor)
+      ) {
+        return state;
+      }
+      return {
+        ...state,
+        parentId,
+        index,
+        destinationParentId: action.destinationParentId,
+        destinationIndex: action.destinationIndex,
+        cursor,
+      };
+    }
+    case "DND_CLEAR_HOVER": {
+      if (
+        state.parentId === null &&
+        state.index === null &&
+        state.destinationParentId === null &&
+        state.destinationIndex === null &&
+        state.cursor.type === "none"
+      ) {
+        return state;
+      }
+      return {
+        ...state,
+        parentId: null,
+        index: null,
+        destinationParentId: null,
+        destinationIndex: null,
+        cursor: { type: "none" },
+      };
+    }
     default:
       return state;
   }
