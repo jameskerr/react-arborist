@@ -1069,6 +1069,40 @@ _tree_.**isOpen**(_id_) : _boolean_
 
 Returns true if the node with _id_ is open.
 
+### Data Methods
+
+These call the matching _onCreate_, _onDelete_, and _onRename_ handlers (or, with _initialData_, the built-in ones). _create_ and _delete_ change nothing if their handler isn't set.
+
+_tree_.**create**(_[{ type, parentId, index }]_)
+
+Calls _onCreate_ to add a node. _type_ is _"leaf"_ (the default) or _"internal"_. _parentId_ and _index_ give the position, with _parentId: null_ meaning the top level. When omitted, the position follows the focused node: inside it as the first child if it's an open folder, otherwise just after it among its siblings, or at the end of the top level when nothing is focused. If _onCreate_ returns the new node's data, the tree focuses that node and starts editing it, then selects and activates it once the edit is submitted or cancelled. Returns a promise that resolves after _onCreate_ does.
+
+For example, a "+" button in a node renderer can add a child to its row: `node.tree.create({ parentId: node.id, index: 0 })`.
+
+_tree_.**createLeaf**()
+
+Same as _create({ type: "leaf" })_, at the focused position. Bound to the `a` key.
+
+_tree_.**createInternal**()
+
+Same as _create({ type: "internal" })_, at the focused position. Bound to `Shift+A`.
+
+_tree_.**delete**(_id | id[]_)
+
+Calls _onDelete_ with the given nodes. Accepts an id, a data object, or an array of either.
+
+_tree_.**edit**(_id_) : _Promise\<EditResult\>_
+
+Puts the node with _id_ into the editing state, scrolling it into view. The promise resolves with `{ cancelled: false, value }` when the edit is submitted, or `{ cancelled: true }` when it is reset or another edit starts.
+
+_tree_.**submit**(_id_, _value_)
+
+Calls _onRename_ with _value_ as the new name, then ends editing and returns focus to the tree.
+
+_tree_.**reset**()
+
+Ends editing without renaming and returns focus to the tree.
+
 ### Drag and Drop
 
 _tree_.**isDragging**(_id_) : _boolean_
@@ -1098,6 +1132,10 @@ Returns the list's current vertical scroll offset, in pixels from the top. Pairs
 _tree_.**isEditing** : _boolean_
 
 Returns true if the tree is editing a node.
+
+_tree_.**editingId** : _string | null_
+
+The id of the node being edited, or null.
 
 _tree_.**isFiltered** : _boolean_
 
