@@ -166,6 +166,38 @@ const onMove = ({ dragIds, index }) => {
 
 Pass the destination parent's current child ids in display order (for a root-level move, that's your top-level data's ids). Ids that aren't among them — rows moving in from another parent — don't shift anything.
 
+### Let the Tree Manage Data, and Save Changes Yourself
+
+`<Tree initialData>` handles create, move, rename, and delete for you but doesn't tell you when the data changes. To keep that built-in behavior and still persist edits, call `useSimpleTree` yourself (it's what `initialData` uses internally) and pass its data and handlers to the controlled `data` prop:
+
+```jsx
+import { Tree, useSimpleTree } from "react-arborist";
+
+function App() {
+  const [data, handlers] = useSimpleTree(initialData, {
+    onChange: (next) => saveTree(next),
+  });
+  return <Tree data={data} {...handlers} />;
+}
+```
+
+`handlers` is `{ onCreate, onMove, onRename, onDelete }`. `onChange` receives the whole updated data array after each of those changes (not on mount or re-render), which suits saving the tree as one document. `useSimpleTree` also accepts `idAccessor` and `childrenAccessor` (see [Data with Different Property Names](#data-with-different-property-names)). Like `initialData`, the first argument is only read on mount.
+
+To react to a single kind of change instead, such as sending each move to an API, wrap that handler and call the original:
+
+```jsx
+const [data, handlers] = useSimpleTree(initialData);
+
+const onMove = (args) => {
+  handlers.onMove(args);
+  api.moveNodes(args.dragIds, args.parentId, args.index);
+};
+
+return <Tree data={data} {...handlers} onMove={onMove} />;
+```
+
+If you wrap `onCreate`, return the original's result: it's the new node's data, which the tree uses to find the row and start editing it.
+
 ### Load Children on Demand
 
 To fetch a folder's children when it first opens, control the tree with the _data_ prop. Give each unfetched folder `children: []` so it renders as openable rather than as a leaf, then fetch in `onToggle`, which fires after a node opens or closes by click or keyboard. Open state is kept by id, so the folder stays open when its children arrive.
