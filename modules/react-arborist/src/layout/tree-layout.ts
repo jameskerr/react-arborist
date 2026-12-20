@@ -206,7 +206,9 @@ export class TreeLayout<T> {
    * directly: it doesn't know about the padding props, while the tree draws
    * every row paddingTop lower, so its offsets were off by that much (#81).
    * The first row's box takes in the top padding and the last row's the
-   * bottom padding, so scrolling to either end shows that padding too.
+   * bottom padding, so scrolling to either end shows that padding too, but
+   * only as much as fits in the viewport beside the row, so the row itself
+   * always ends up in view.
    */
   scrollOffsetForRow(
     index: number,
@@ -218,12 +220,13 @@ export class TreeLayout<T> {
     if (count === 0) return scrollOffset;
     const i = Math.max(0, Math.min(index, count - 1));
     const viewport = this.height;
-    const top = i === 0 ? 0 : this.paddingTop + this.rowTopPosition(i);
-    const bottom =
-      this.paddingTop +
-      this.rowTopPosition(i) +
-      this.rowHeightAt(i) +
-      (i === count - 1 ? this.paddingBottom : 0);
+    const rowTop = this.paddingTop + this.rowTopPosition(i);
+    const rowHeight = this.rowHeightAt(i);
+    const room = Math.max(0, viewport - rowHeight);
+    const padAbove = i === 0 ? Math.min(this.paddingTop, room) : 0;
+    const padBelow = i === count - 1 ? Math.min(this.paddingBottom, room - padAbove) : 0;
+    const top = rowTop - padAbove;
+    const bottom = rowTop + rowHeight + padBelow;
     const lastOffset = Math.max(0, this.contentHeight - viewport);
     const maxOffset = Math.min(lastOffset, top);
     const minOffset = Math.max(0, bottom - viewport + scrollbarSize);
@@ -237,11 +240,15 @@ export class TreeLayout<T> {
         return maxOffset;
       case "end":
         return minOffset;
-      case "center":
-        return Math.max(
-          0,
-          Math.min(lastOffset, Math.round(minOffset + (maxOffset - minOffset) / 2)),
-        );
+      case "center": {
+        const middle = Math.round(minOffset + (maxOffset - minOffset) / 2);
+        /* FixedSizeList snaps to the top when centering would leave less than
+           half a viewport above; VariableSizeList doesn't. */
+        if (typeof this.host.props.rowHeight !== "function" && middle < Math.ceil(viewport / 2)) {
+          return 0;
+        }
+        return Math.max(0, Math.min(lastOffset, middle));
+      }
       default:
         if (scrollOffset >= minOffset && scrollOffset <= maxOffset) return scrollOffset;
         return scrollOffset < minOffset ? minOffset : maxOffset;

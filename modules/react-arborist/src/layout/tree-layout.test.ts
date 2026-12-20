@@ -228,6 +228,49 @@ describe("TreeLayout.scrollOffsetForRow accounts for the padding props (#81)", (
     expect(new TreeLayout(host).scrollOffsetForRow(1, "auto", 0)).toBe(40);
   });
 
+  test("keeps the last row in view when the bottom padding is taller than the viewport", () => {
+    // paddingBottom 100: the last row spans [380, 400) and the content is 500px
+    // tall. Only 80px of padding fits beside the row, so it aligns at 380 and
+    // stays there instead of hiding the row at 400.
+    const layout = paddedLayout({ paddingTop: 0, paddingBottom: 100 });
+    expect(layout.scrollOffsetForRow(19, "auto", 300)).toBe(380);
+    expect(layout.scrollOffsetForRow(19, "auto", 380)).toBe(380);
+    expect(layout.scrollOffsetForRow(19, "end", 0)).toBe(380);
+  });
+
+  test("keeps the first row in view when the top padding is taller than the viewport", () => {
+    // paddingTop 200: row 0 spans [200, 220). 80px of padding fits above it.
+    const layout = paddedLayout({ paddingTop: 200, paddingBottom: 0 });
+    expect(layout.scrollOffsetForRow(0, "auto", 300)).toBe(120);
+    expect(layout.scrollOffsetForRow(0, "start", 300)).toBe(120);
+    expect(layout.scrollOffsetForRow(0, "auto", 0)).toBe(120);
+  });
+
+  test("splits the room between both paddings for a lone row", () => {
+    // One 20px row under 60px of padding and over 60px more: 80px of room,
+    // 60 above and 20 below, so the box is [0, 100).
+    const { host } = createHost({
+      visibleNodesLength: 1,
+      props: { rowHeight: 20, height: 100, paddingTop: 60, paddingBottom: 60 },
+    });
+    const layout = new TreeLayout(host);
+    expect(layout.scrollOffsetForRow(0, "auto", 40)).toBe(0);
+    expect(layout.scrollOffsetForRow(0, "end", 40)).toBe(0);
+  });
+
+  test("center snaps to the top near the start for fixed row heights, like FixedSizeList", () => {
+    const layout = paddedLayout({ paddingTop: 0, paddingBottom: 0 });
+    // Row 1 spans [20, 40); centered it would be at 10, under half a viewport.
+    expect(layout.scrollOffsetForRow(1, "center", 0)).toBe(0);
+    expect(layout.scrollOffsetForRow(1, "smart", 300)).toBe(0);
+  });
+
+  test("center doesn't snap for variable row heights, like VariableSizeList", () => {
+    // Rows of 20, 40, 30px in a 50px viewport: row 1 spans [20, 60).
+    const { host } = createHost({ props: { rowHeight: (node) => node.data.size!, height: 50 } });
+    expect(new TreeLayout(host).scrollOffsetForRow(1, "center", 0)).toBe(15);
+  });
+
   test("leaves the offset alone in an empty tree", () => {
     const { host } = createHost({ visibleNodesLength: 0, props: { height: 100, paddingTop: 30 } });
     expect(new TreeLayout(host).scrollOffsetForRow(0, "smart", 25)).toBe(25);
