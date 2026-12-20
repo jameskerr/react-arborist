@@ -18,7 +18,7 @@ const data: Datum[] = [
 
 /* Selecting a row kicks off tree.scrollTo(), whose promise resolves on a
    microtask after fireEvent's synchronous act() scope has exited — the
-   resulting List scrollToItem() update would otherwise warn about not being
+   resulting List scrollTo() update would otherwise warn about not being
    wrapped in act(). Awaiting an async act flushes that trailing update. */
 async function click(el: Element, init?: MouseEventInit) {
   await act(async () => {

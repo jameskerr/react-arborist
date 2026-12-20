@@ -308,11 +308,11 @@ describe("scrollTo brings a deeply nested node into view horizontally (#220)", (
   // A folder tree where "deep" sits at level 2 (indented 2 * 24 = 48px).
   const nestedData = [{ id: "root", children: [{ id: "mid", children: [{ id: "deep" }] }] }];
 
-  // react-window's scrollToItem only scrolls vertically; the horizontal scroll
-  // happens on the outer list element, which we stub here.
+  // The list itself only scrolls vertically; the horizontal scroll happens on
+  // the outer list element, which we stub here.
   function setupWithListEl(el: Partial<HTMLDivElement>) {
     const store = createStore(rootReducer);
-    const list = { current: { scrollToItem: jest.fn() } as any };
+    const list = { current: { scrollTo: jest.fn() } as any };
     const listEl = { current: el as HTMLDivElement };
     return new TreeApi(store, { data: nestedData }, list, listEl, "test-tree");
   }
@@ -370,40 +370,40 @@ describe("scrollTo stops waiting for an id that never appears (#403)", () => {
 
   test("gives up without scrolling and leaves no timer running", async () => {
     const store = createStore(rootReducer);
-    const list = { current: { scrollToItem: jest.fn() } as any };
+    const list = { current: { scrollTo: jest.fn() } as any };
     const api = new TreeApi(store, { data: rowData }, list, { current: null }, "test-tree");
     const done = api.scrollTo("missing");
     jest.runAllTimers();
     await done;
     expect(jest.getTimerCount()).toBe(0);
-    expect(list.current.scrollToItem).not.toHaveBeenCalled();
+    expect(list.current.scrollTo).not.toHaveBeenCalled();
   });
 });
 
 describe("scrollTo returns a promise even without an id", () => {
   test.each([null, ""])("%p", async (id) => {
     const store = createStore(rootReducer);
-    const list = { current: { scrollToItem: jest.fn() } as any };
+    const list = { current: { scrollTo: jest.fn() } as any };
     const api = new TreeApi(store, { data: rowData }, list, { current: null }, "test-tree");
     await expect(api.scrollTo(id)).resolves.toBeUndefined();
-    expect(list.current.scrollToItem).not.toHaveBeenCalled();
+    expect(list.current.scrollTo).not.toHaveBeenCalled();
   });
 });
 
 describe("scrollTo surfaces errors thrown while scrolling", () => {
   function setup() {
     const store = createStore(rootReducer);
-    const scrollToItem = jest.fn(() => {
+    const scrollTo = jest.fn(() => {
       throw new Error("scroll failed");
     });
-    const list = { current: { scrollToItem } as any };
+    const list = { current: { scrollTo } as any };
     return {
       api: new TreeApi(store, { data: rowData }, list, { current: null }, "test-tree"),
-      scrollToItem,
+      scrollTo,
     };
   }
 
-  test("rejects with the error from scrollToItem", async () => {
+  test("rejects with the error from scrolling the list", async () => {
     const { api } = setup();
     await expect(api.scrollTo("b")).rejects.toThrow("scroll failed");
   });
@@ -411,11 +411,11 @@ describe("scrollTo surfaces errors thrown while scrolling", () => {
   test.each(["focus", "select", "selectMulti", "selectContiguous", "edit"] as const)(
     "%s does not turn it into an unhandled rejection",
     async (method) => {
-      const { api, scrollToItem } = setup();
+      const { api, scrollTo } = setup();
       api[method]("b");
       // Node rethrows an unhandled rejection once the task ends, which fails this test.
       await new Promise((resolve) => setTimeout(resolve, 0));
-      expect(scrollToItem).toHaveBeenCalled();
+      expect(scrollTo).toHaveBeenCalled();
     },
   );
 });
@@ -426,22 +426,24 @@ describe("a newer scrollTo replaces an older one that is still waiting", () => {
 
   test("the older call does not scroll when its row appears later", async () => {
     const store = createStore(rootReducer);
-    const list = { current: { scrollToItem: jest.fn() } as any };
+    const list = { current: { scrollTo: jest.fn() } as any };
     const api = new TreeApi(store, { data: rowData }, list, { current: null }, "test-tree");
+    const rowFor = jest.spyOn(api.layout, "scrollOffsetForRow");
     const older = api.scrollTo("late");
     await api.scrollTo("b");
     api.update({ data: [...rowData, { id: "late" }] });
     jest.runAllTimers();
     await older;
     expect(jest.getTimerCount()).toBe(0);
-    expect(list.current.scrollToItem).toHaveBeenCalledTimes(1);
-    expect(list.current.scrollToItem).toHaveBeenCalledWith(1, "smart");
+    expect(list.current.scrollTo).toHaveBeenCalledTimes(1);
+    expect(rowFor.mock.calls.map(([index, align]) => [index, align])).toEqual([[1, "smart"]]);
   });
 
   test("a scroll started by select() does not replace it", async () => {
     const store = createStore(rootReducer);
-    const list = { current: { scrollToItem: jest.fn() } as any };
+    const list = { current: { scrollTo: jest.fn() } as any };
     const api = new TreeApi(store, { data: rowData }, list, { current: null }, "test-tree");
+    const rowFor = jest.spyOn(api.layout, "scrollOffsetForRow");
     const pending = api.scrollTo("late");
     // What the controlled `selection` effect in provider.tsx does.
     api.select("b", { focus: false });
@@ -449,7 +451,8 @@ describe("a newer scrollTo replaces an older one that is still waiting", () => {
     jest.runAllTimers();
     await pending;
     expect(jest.getTimerCount()).toBe(0);
-    expect(list.current.scrollToItem.mock.calls).toEqual([
+    expect(list.current.scrollTo).toHaveBeenCalledTimes(2);
+    expect(rowFor.mock.calls.map(([index, align]) => [index, align])).toEqual([
       [1, "smart"],
       [3, "smart"],
     ]);

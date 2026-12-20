@@ -155,3 +155,81 @@ describe("TreeLayout", () => {
     expect(listener).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("TreeLayout.scrollOffsetForRow accounts for the padding props (#81)", () => {
+  /* 20 rows of 20px in a 100px viewport, drawn 30px down (paddingTop) with 10px
+     below the last row: row i spans [30 + 20i, 50 + 20i), and the content is
+     30 + 400 + 10 = 440px tall, so the furthest scroll is 340. */
+  function paddedLayout(props: TreeLayoutHost<Datum>["props"] = {}) {
+    const { host } = createHost({
+      visibleNodesLength: 20,
+      props: { rowHeight: 20, height: 100, paddingTop: 30, paddingBottom: 10, ...props },
+    });
+    return new TreeLayout(host);
+  }
+
+  test("leaves a fully visible row alone instead of scrolling by paddingTop", () => {
+    // Row 1 spans [50, 70), inside the [50, 150) viewport.
+    expect(paddedLayout().scrollOffsetForRow(1, "smart", 50)).toBe(50);
+    expect(paddedLayout().scrollOffsetForRow(1, "auto", 50)).toBe(50);
+  });
+
+  test("scrolls down to a row the padding pushed below the viewport", () => {
+    // Row 6 spans [150, 170): just below the viewport, so its bottom aligns to it.
+    expect(paddedLayout().scrollOffsetForRow(6, "smart", 50)).toBe(70);
+  });
+
+  test("scrolls up to a row above the viewport", () => {
+    // Row 2 spans [70, 90); the viewport starts at 100.
+    expect(paddedLayout().scrollOffsetForRow(2, "auto", 100)).toBe(70);
+  });
+
+  test("shows the top padding when scrolling to the first row", () => {
+    expect(paddedLayout().scrollOffsetForRow(0, "smart", 50)).toBe(0);
+    expect(paddedLayout().scrollOffsetForRow(0, "start", 50)).toBe(0);
+  });
+
+  test("shows the bottom padding when scrolling to the last row", () => {
+    expect(paddedLayout().scrollOffsetForRow(19, "smart", 300)).toBe(340);
+    expect(paddedLayout().scrollOffsetForRow(19, "end", 0)).toBe(340);
+  });
+
+  test("start, end, and center align the row as drawn", () => {
+    const layout = paddedLayout();
+    // Row 10 spans [230, 250).
+    expect(layout.scrollOffsetForRow(10, "start", 0)).toBe(230);
+    expect(layout.scrollOffsetForRow(10, "end", 0)).toBe(150);
+    expect(layout.scrollOffsetForRow(10, "center", 0)).toBe(190);
+    // smart centers a row more than a viewport away.
+    expect(layout.scrollOffsetForRow(10, "smart", 0)).toBe(190);
+  });
+
+  test("start never scrolls past the end of the content", () => {
+    expect(paddedLayout().scrollOffsetForRow(18, "start", 0)).toBe(340);
+  });
+
+  test("leaves room for a horizontal scrollbar", () => {
+    expect(paddedLayout().scrollOffsetForRow(6, "auto", 50, 15)).toBe(85);
+  });
+
+  test("matches react-window's offsets when there is no padding", () => {
+    const layout = paddedLayout({ paddingTop: 0, paddingBottom: 0 });
+    // Row 6 spans [120, 140).
+    expect(layout.scrollOffsetForRow(6, "auto", 0)).toBe(40);
+    expect(layout.scrollOffsetForRow(6, "start", 0)).toBe(120);
+    expect(layout.scrollOffsetForRow(6, "auto", 50)).toBe(50);
+  });
+
+  test("uses variable row heights", () => {
+    // Rows of 20, 40, 30px under 30px of padding: row 1 spans [50, 90).
+    const { host } = createHost({
+      props: { rowHeight: (node) => node.data.size!, height: 50, paddingTop: 30 },
+    });
+    expect(new TreeLayout(host).scrollOffsetForRow(1, "auto", 0)).toBe(40);
+  });
+
+  test("leaves the offset alone in an empty tree", () => {
+    const { host } = createHost({ visibleNodesLength: 0, props: { height: 100, paddingTop: 30 } });
+    expect(new TreeLayout(host).scrollOffsetForRow(0, "smart", 25)).toBe(25);
+  });
+});

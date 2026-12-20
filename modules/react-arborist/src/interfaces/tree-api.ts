@@ -885,7 +885,7 @@ export class TreeApi<T> {
           if (superseded()) return;
           const index = this.idToIndex[id];
           if (index === undefined) return;
-          this.list.current?.scrollToItem(index, align);
+          this.scrollToRow(index, align);
           /* react-window only scrolls vertically. A deeply nested node is
              indented by level * indent and can sit past the right edge when rows
              overflow horizontally, so bring it into view ourselves (#220). */
@@ -894,6 +894,18 @@ export class TreeApi<T> {
         // Only waitFor giving up is ignored; errors thrown while scrolling reject.
         () => {},
       );
+  }
+
+  /* Vertical half of scrolling a row into view. Not react-window's
+     scrollToItem, which ignores the padding props (#81). Like scrollToItem,
+     leave room for a horizontal scrollbar when the rows overflow sideways. */
+  private scrollToRow(index: number, align: Align) {
+    const list = this.list.current;
+    if (!list) return;
+    const el = this.listEl.current;
+    const scrollbarSize =
+      el && el.scrollWidth > el.clientWidth ? Math.max(0, el.offsetHeight - el.clientHeight) : 0;
+    list.scrollTo(this.layout.scrollOffsetForRow(index, align, this.scrollOffset, scrollbarSize));
   }
 
   /**

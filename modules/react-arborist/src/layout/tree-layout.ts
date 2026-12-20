@@ -1,3 +1,4 @@
+import type { Align } from "react-window";
 import type { NodeApi } from "../interfaces/node-api.js";
 import type { TreeProps } from "../types/tree-props.js";
 
@@ -197,6 +198,54 @@ export class TreeLayout<T> {
     const offsets = this.getRowOffsets();
     const clamped = Math.max(0, Math.min(index, offsets.length - 1));
     return offsets[clamped];
+  }
+
+  /**
+   * The vertical scroll offset that brings row `index` into view, following
+   * react-window's scrollToItem alignment rules. react-window can't be asked
+   * directly: it doesn't know about the padding props, while the tree draws
+   * every row paddingTop lower, so its offsets were off by that much (#81).
+   * The first row's box takes in the top padding and the last row's the
+   * bottom padding, so scrolling to either end shows that padding too.
+   */
+  scrollOffsetForRow(
+    index: number,
+    align: Align,
+    scrollOffset: number,
+    scrollbarSize: number = 0,
+  ): number {
+    const count = this.host.visibleNodesLength;
+    if (count === 0) return scrollOffset;
+    const i = Math.max(0, Math.min(index, count - 1));
+    const viewport = this.height;
+    const top = i === 0 ? 0 : this.paddingTop + this.rowTopPosition(i);
+    const bottom =
+      this.paddingTop +
+      this.rowTopPosition(i) +
+      this.rowHeightAt(i) +
+      (i === count - 1 ? this.paddingBottom : 0);
+    const lastOffset = Math.max(0, this.contentHeight - viewport);
+    const maxOffset = Math.min(lastOffset, top);
+    const minOffset = Math.max(0, bottom - viewport + scrollbarSize);
+    let mode = align;
+    if (mode === "smart") {
+      const near = scrollOffset >= minOffset - viewport && scrollOffset <= maxOffset + viewport;
+      mode = near ? "auto" : "center";
+    }
+    switch (mode) {
+      case "start":
+        return maxOffset;
+      case "end":
+        return minOffset;
+      case "center":
+        return Math.max(
+          0,
+          Math.min(lastOffset, Math.round(minOffset + (maxOffset - minOffset) / 2)),
+        );
+      default:
+        if (scrollOffset >= minOffset && scrollOffset <= maxOffset) return scrollOffset;
+        return scrollOffset < minOffset ? minOffset : maxOffset;
+    }
   }
 
   get contentHeight(): number {
