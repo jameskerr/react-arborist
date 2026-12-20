@@ -905,7 +905,12 @@ export class TreeApi<T> {
     const el = this.listEl.current;
     const scrollbarSize =
       el && el.scrollWidth > el.clientWidth ? Math.max(0, el.offsetHeight - el.clientHeight) : 0;
-    list.scrollTo(this.layout.scrollOffsetForRow(index, align, this.scrollOffset, scrollbarSize));
+    /* Read the position from the list's own state, as scrollToItem did: it
+       doesn't depend on listEl, which a custom renderContainer may leave
+       unset, and it already reflects a scrollTo() the DOM hasn't caught up with. */
+    const listOffset = (list.state as { scrollOffset?: unknown } | null)?.scrollOffset;
+    const offset = typeof listOffset === "number" ? listOffset : this.scrollOffset;
+    list.scrollTo(this.layout.scrollOffsetForRow(index, align, offset, scrollbarSize));
   }
 
   /**

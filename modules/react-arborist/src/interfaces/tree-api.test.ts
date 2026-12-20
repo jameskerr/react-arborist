@@ -672,3 +672,23 @@ describe("tree.hover() reaches the store once per animation frame", () => {
     expect(api.willReceiveDrop("folder2")).toBe(false);
   });
 });
+
+describe("scrolling a row into view reads the list's own scroll position (#81)", () => {
+  // 50 rows of 20px in a 100px viewport.
+  const many = Array.from({ length: 50 }, (_, i) => ({ id: String(i) }));
+
+  test("keeps a visible row in place when the container leaves listEl unset", async () => {
+    const store = createStore(rootReducer);
+    // Scrolled to 500, showing [500, 600): row 26, at [520, 540), is fully visible.
+    const list = { current: { state: { scrollOffset: 500 }, scrollTo: jest.fn() } as any };
+    const api = new TreeApi(
+      store,
+      { data: many, height: 100, rowHeight: 20 },
+      list,
+      { current: null },
+      "test-tree",
+    );
+    await api.scrollTo("26");
+    expect(list.current.scrollTo).toHaveBeenCalledWith(500);
+  });
+});
