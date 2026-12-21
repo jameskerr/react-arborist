@@ -278,6 +278,42 @@ describe("TreeLayout.scrollOffsetForRow accounts for the padding props (#81)", (
     expect(layout.scrollOffsetForRow(19, "auto", 300, { scrollbarSize: 15 })).toBe(380);
   });
 
+  describe("with a 15px horizontal scrollbar, the list scrolls 15px further", () => {
+    // The visible height is 85px, so the furthest scroll is 440 - 85 = 355.
+    const scrollbar = { scrollbarSize: 15 };
+
+    test("center (via smart) reaches a last row the clamp used to stop short of", () => {
+      // The last row spans [410, 430); at 340 its bottom 5px sat under the scrollbar.
+      expect(paddedLayout().scrollOffsetForRow(19, "smart", 0, scrollbar)).toBe(355);
+      expect(paddedLayout().scrollOffsetForRow(19, "center", 0, scrollbar)).toBe(355);
+    });
+
+    test("start can scroll to the real end of the content", () => {
+      // Row 18 spans [390, 410): start would put it at the top, but the list
+      // stops at 355.
+      expect(paddedLayout().scrollOffsetForRow(18, "start", 0, scrollbar)).toBe(355);
+    });
+
+    test("auto and end bring the last row fully above the scrollbar", () => {
+      expect(paddedLayout().scrollOffsetForRow(19, "auto", 0, scrollbar)).toBe(355);
+      expect(paddedLayout().scrollOffsetForRow(19, "end", 0, scrollbar)).toBe(355);
+    });
+
+    test("the same holds without padding", () => {
+      // 400px of rows: the furthest scroll is 400 - 85 = 315, and the last row
+      // spans [380, 400).
+      const layout = paddedLayout({ paddingTop: 0, paddingBottom: 0 });
+      expect(layout.scrollOffsetForRow(19, "center", 0, scrollbar)).toBe(315);
+      expect(layout.scrollOffsetForRow(19, "start", 0, scrollbar)).toBe(315);
+      expect(layout.scrollOffsetForRow(19, "auto", 0, scrollbar)).toBe(315);
+    });
+
+    test("the first row is unaffected", () => {
+      expect(paddedLayout().scrollOffsetForRow(0, "smart", 200, scrollbar)).toBe(0);
+      expect(paddedLayout().scrollOffsetForRow(0, "start", 200, scrollbar)).toBe(0);
+    });
+  });
+
   test("measures against the list's own height when given one", () => {
     // The layout says 100px, but the mounted list is 200px: row 10 spans
     // [230, 250), visible from 50 in a 200px list ([50, 250)).

@@ -228,14 +228,18 @@ export class TreeLayout<T> {
     const i = Math.max(0, Math.min(index, count - 1));
     const rowTop = this.paddingTop + this.rowTopPosition(i);
     const rowHeight = this.rowHeightAt(i);
-    const room = Math.max(0, viewport - scrollbarSize - rowHeight);
+    /* What the list shows above a horizontal scrollbar. It sets how far the
+       list can scroll and how much room a row has; the smart and center rules
+       below measure distance in whole viewports, as react-window does. */
+    const visible = Math.max(0, viewport - scrollbarSize);
+    const room = Math.max(0, visible - rowHeight);
     const padAbove = i === 0 ? Math.min(this.paddingTop, room) : 0;
     const padBelow = i === count - 1 ? Math.min(this.paddingBottom, room - padAbove) : 0;
     const top = rowTop - padAbove;
     const bottom = rowTop + rowHeight + padBelow;
-    const lastOffset = Math.max(0, this.contentHeight - viewport);
+    const lastOffset = Math.max(0, this.contentHeight - visible);
     const maxOffset = Math.min(lastOffset, top);
-    const minOffset = Math.max(0, bottom - viewport + scrollbarSize);
+    const minOffset = Math.max(0, bottom - visible);
     let mode = align;
     if (mode === "smart") {
       const near = scrollOffset >= minOffset - viewport && scrollOffset <= maxOffset + viewport;
