@@ -710,3 +710,37 @@ describe("scrolling a row into view reads the list's own scroll position (#81)",
     expect(list.current.scrollTo).toHaveBeenCalledWith(420);
   });
 });
+
+describe("scrolling a row into view measures what the list element shows (#81)", () => {
+  // 50 rows of 20px in a list whose react-window height is 100px. Row 30 spans
+  // [600, 620); scrolling to it from 0 lines its bottom up with the bottom of
+  // what's visible.
+  const many = Array.from({ length: 50 }, (_, i) => ({ id: String(i) }));
+
+  function scrollWith(el: Partial<HTMLDivElement>) {
+    const store = createStore(rootReducer);
+    const list = {
+      current: { state: { scrollOffset: 0 }, props: { height: 100 }, scrollTo: jest.fn() } as any,
+    };
+    const listEl = { current: { scrollLeft: 0, ...el } as HTMLDivElement };
+    const api = new TreeApi(store, { data: many, height: 100, rowHeight: 20 }, list, listEl, "t");
+    return api.scrollTo("30", "auto").then(() => list.current.scrollTo.mock.calls[0][0]);
+  }
+
+  test("doesn't count a bordered list's borders as scrollbar", async () => {
+    // content-box with 4px borders and a 15px scrollbar: 85px of rows show.
+    const el = { offsetHeight: 108, clientHeight: 85, scrollWidth: 300, clientWidth: 200 };
+    expect(await scrollWith(el)).toBe(620 - 85);
+  });
+
+  test("uses what's visible when borders sit inside the list's height", async () => {
+    // border-box with 4px borders and a 15px scrollbar: 77px of rows show.
+    const el = { offsetHeight: 100, clientHeight: 77, scrollWidth: 300, clientWidth: 200 };
+    expect(await scrollWith(el)).toBe(620 - 77);
+  });
+
+  test("ignores borders when there's no horizontal scrollbar", async () => {
+    const el = { offsetHeight: 108, clientHeight: 100, scrollWidth: 200, clientWidth: 200 };
+    expect(await scrollWith(el)).toBe(620 - 100);
+  });
+});

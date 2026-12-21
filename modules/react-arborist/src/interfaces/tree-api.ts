@@ -897,14 +897,10 @@ export class TreeApi<T> {
   }
 
   /* Vertical half of scrolling a row into view. Not react-window's
-     scrollToItem, which ignores the padding props (#81). Like scrollToItem,
-     leave room for a horizontal scrollbar when the rows overflow sideways. */
+     scrollToItem, which ignores the padding props (#81). */
   private scrollToRow(index: number, align: Align) {
     const list = this.list.current;
     if (!list) return;
-    const el = this.listEl.current;
-    const scrollbarSize =
-      el && el.scrollWidth > el.clientWidth ? Math.max(0, el.offsetHeight - el.clientHeight) : 0;
     /* Read the position from the list's own state, as scrollToItem did: it
        doesn't depend on listEl, which a custom renderContainer may leave
        unset, and it already reflects a scrollTo() the DOM hasn't caught up with. */
@@ -913,7 +909,16 @@ export class TreeApi<T> {
     /* Likewise its height: a custom renderContainer may size its own list
        differently from tree.height. */
     const listHeight = (list.props as { height?: unknown } | null)?.height;
-    const viewport = typeof listHeight === "number" ? listHeight : undefined;
+    const viewport = typeof listHeight === "number" ? listHeight : this.layout.height;
+    /* Like scrollToItem, leave room for a horizontal scrollbar. The element's
+       clientHeight is exactly what shows rows, so the rest of the list's height
+       is hidden, whatever the scrollbar's size and however borders are sized. */
+    const el = this.listEl.current;
+    const shown = el?.clientHeight;
+    const scrollbarSize =
+      el && el.scrollWidth > el.clientWidth && typeof shown === "number" && shown > 0
+        ? Math.max(0, viewport - shown)
+        : 0;
     list.scrollTo(
       this.layout.scrollOffsetForRow(index, align, offset, { scrollbarSize, viewport }),
     );
