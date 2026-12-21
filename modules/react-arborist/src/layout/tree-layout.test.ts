@@ -209,7 +209,7 @@ describe("TreeLayout.scrollOffsetForRow accounts for the padding props (#81)", (
   });
 
   test("leaves room for a horizontal scrollbar", () => {
-    expect(paddedLayout().scrollOffsetForRow(6, "auto", 50, 15)).toBe(85);
+    expect(paddedLayout().scrollOffsetForRow(6, "auto", 50, { scrollbarSize: 15 })).toBe(85);
   });
 
   test("matches react-window's offsets when there is no padding", () => {
@@ -269,6 +269,22 @@ describe("TreeLayout.scrollOffsetForRow accounts for the padding props (#81)", (
     // Rows of 20, 40, 30px in a 50px viewport: row 1 spans [20, 60).
     const { host } = createHost({ props: { rowHeight: (node) => node.data.size!, height: 50 } });
     expect(new TreeLayout(host).scrollOffsetForRow(1, "center", 0)).toBe(15);
+  });
+
+  test("keeps the last row clear of a horizontal scrollbar under large bottom padding", () => {
+    // paddingBottom 100 and a 15px scrollbar: 65px of padding fits beside the
+    // row, so the row's top at 380 is the first visible pixel, not hidden at 395.
+    const layout = paddedLayout({ paddingTop: 0, paddingBottom: 100 });
+    expect(layout.scrollOffsetForRow(19, "auto", 300, { scrollbarSize: 15 })).toBe(380);
+  });
+
+  test("measures against the list's own height when given one", () => {
+    // The layout says 100px, but the mounted list is 200px: row 10 spans
+    // [230, 250), visible from 50 in a 200px list ([50, 250)).
+    const layout = paddedLayout();
+    expect(layout.scrollOffsetForRow(10, "auto", 50, { viewport: 200 })).toBe(50);
+    // From 0 it scrolls just far enough: 250 - 200.
+    expect(layout.scrollOffsetForRow(10, "auto", 0, { viewport: 200 })).toBe(50);
   });
 
   test("leaves the offset alone in an empty tree", () => {

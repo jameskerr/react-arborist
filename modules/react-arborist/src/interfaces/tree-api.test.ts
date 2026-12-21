@@ -691,4 +691,22 @@ describe("scrolling a row into view reads the list's own scroll position (#81)",
     await api.scrollTo("26");
     expect(list.current.scrollTo).toHaveBeenCalledWith(500);
   });
+
+  test("measures against the mounted list's height, not tree.height", async () => {
+    const store = createStore(rootReducer);
+    // tree.height is 500, but a custom container mounted a 200px list. Row 30
+    // spans [600, 620), so from 0 it needs scrolling to 620 - 200 = 420.
+    const list = {
+      current: { state: { scrollOffset: 0 }, props: { height: 200 }, scrollTo: jest.fn() } as any,
+    };
+    const api = new TreeApi(
+      store,
+      { data: many, height: 500, rowHeight: 20 },
+      list,
+      { current: null },
+      "test-tree",
+    );
+    await api.scrollTo("30", "auto");
+    expect(list.current.scrollTo).toHaveBeenCalledWith(420);
+  });
 });

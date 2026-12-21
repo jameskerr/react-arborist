@@ -910,7 +910,13 @@ export class TreeApi<T> {
        unset, and it already reflects a scrollTo() the DOM hasn't caught up with. */
     const listOffset = (list.state as { scrollOffset?: unknown } | null)?.scrollOffset;
     const offset = typeof listOffset === "number" ? listOffset : this.scrollOffset;
-    list.scrollTo(this.layout.scrollOffsetForRow(index, align, offset, scrollbarSize));
+    /* Likewise its height: a custom renderContainer may size its own list
+       differently from tree.height. */
+    const listHeight = (list.props as { height?: unknown } | null)?.height;
+    const viewport = typeof listHeight === "number" ? listHeight : undefined;
+    list.scrollTo(
+      this.layout.scrollOffsetForRow(index, align, offset, { scrollbarSize, viewport }),
+    );
   }
 
   /**

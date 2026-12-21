@@ -214,15 +214,21 @@ export class TreeLayout<T> {
     index: number,
     align: Align,
     scrollOffset: number,
-    scrollbarSize: number = 0,
+    opts: {
+      /** A horizontal scrollbar's height, when one covers the bottom of the list. */
+      scrollbarSize?: number;
+      /** The mounted list's height, when a custom container sizes it itself. */
+      viewport?: number;
+    } = {},
   ): number {
     const count = this.host.visibleNodesLength;
     if (count === 0) return scrollOffset;
+    const scrollbarSize = opts.scrollbarSize ?? 0;
+    const viewport = opts.viewport ?? this.height;
     const i = Math.max(0, Math.min(index, count - 1));
-    const viewport = this.height;
     const rowTop = this.paddingTop + this.rowTopPosition(i);
     const rowHeight = this.rowHeightAt(i);
-    const room = Math.max(0, viewport - rowHeight);
+    const room = Math.max(0, viewport - scrollbarSize - rowHeight);
     const padAbove = i === 0 ? Math.min(this.paddingTop, room) : 0;
     const padBelow = i === count - 1 ? Math.min(this.paddingBottom, room - padAbove) : 0;
     const top = rowTop - padAbove;
