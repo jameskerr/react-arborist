@@ -885,7 +885,7 @@ export class TreeApi<T> {
           if (superseded()) return;
           const index = this.idToIndex[id];
           if (index === undefined) return;
-          this.list.current?.scrollToItem(index, align);
+          this.scrollToRow(index, align);
           /* react-window only scrolls vertically. A deeply nested node is
              indented by level * indent and can sit past the right edge when rows
              overflow horizontally, so bring it into view ourselves (#220). */
@@ -894,6 +894,34 @@ export class TreeApi<T> {
         // Only waitFor giving up is ignored; errors thrown while scrolling reject.
         () => {},
       );
+  }
+
+  /* Vertical half of scrolling a row into view. Not react-window's
+     scrollToItem, which ignores the padding props (#81). */
+  private scrollToRow(index: number, align: Align) {
+    const list = this.list.current;
+    if (!list) return;
+    /* Read the position from the list's own state, as scrollToItem did: it
+       doesn't depend on listEl, which a custom renderContainer may leave
+       unset, and it already reflects a scrollTo() the DOM hasn't caught up with. */
+    const listOffset = (list.state as { scrollOffset?: unknown } | null)?.scrollOffset;
+    const offset = typeof listOffset === "number" ? listOffset : this.scrollOffset;
+    /* Likewise its height: a custom renderContainer may size its own list
+       differently from tree.height. */
+    const listHeight = (list.props as { height?: unknown } | null)?.height;
+    const viewport = typeof listHeight === "number" ? listHeight : this.layout.height;
+    /* Like scrollToItem, leave room for a horizontal scrollbar. The element's
+       clientHeight is exactly what shows rows, so the rest of the list's height
+       is hidden, whatever the scrollbar's size and however borders are sized. */
+    const el = this.listEl.current;
+    const shown = el?.clientHeight;
+    const scrollbarSize =
+      el && el.scrollWidth > el.clientWidth && typeof shown === "number" && shown > 0
+        ? Math.max(0, viewport - shown)
+        : 0;
+    list.scrollTo(
+      this.layout.scrollOffsetForRow(index, align, offset, { scrollbarSize, viewport }),
+    );
   }
 
   /**

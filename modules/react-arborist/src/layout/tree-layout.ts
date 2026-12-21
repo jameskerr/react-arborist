@@ -1,3 +1,4 @@
+import type { Align } from "react-window";
 import type { NodeApi } from "../interfaces/node-api.js";
 import type { TreeProps } from "../types/tree-props.js";
 
@@ -197,6 +198,71 @@ export class TreeLayout<T> {
     const offsets = this.getRowOffsets();
     const clamped = Math.max(0, Math.min(index, offsets.length - 1));
     return offsets[clamped];
+  }
+
+  /**
+   * The vertical scroll offset that brings row `index` into view, following
+   * react-window's scrollToItem alignment rules. react-window can't be asked
+   * directly: it doesn't know about the padding props, while the tree draws
+   * every row paddingTop lower, so its offsets were off by that much (#81).
+   * The first row's box takes in the top padding and the last row's the
+   * bottom padding, so scrolling to either end shows that padding too, but
+   * only as much as fits in the viewport beside the row, so the row itself
+   * always ends up in view.
+   */
+  scrollOffsetForRow(
+    index: number,
+    align: Align,
+    scrollOffset: number,
+    opts: {
+      /** A horizontal scrollbar's height, when one covers the bottom of the list. */
+      scrollbarSize?: number;
+      /** The mounted list's height, when a custom container sizes it itself. */
+      viewport?: number;
+    } = {},
+  ): number {
+    const count = this.host.visibleNodesLength;
+    if (count === 0) return scrollOffset;
+    const scrollbarSize = opts.scrollbarSize ?? 0;
+    const viewport = opts.viewport ?? this.height;
+    const i = Math.max(0, Math.min(index, count - 1));
+    const rowTop = this.paddingTop + this.rowTopPosition(i);
+    const rowHeight = this.rowHeightAt(i);
+    /* What the list shows above a horizontal scrollbar. It sets how far the
+       list can scroll and how much room a row has; the smart and center rules
+       below measure distance in whole viewports, as react-window does. */
+    const visible = Math.max(0, viewport - scrollbarSize);
+    const room = Math.max(0, visible - rowHeight);
+    const padAbove = i === 0 ? Math.min(this.paddingTop, room) : 0;
+    const padBelow = i === count - 1 ? Math.min(this.paddingBottom, room - padAbove) : 0;
+    const top = rowTop - padAbove;
+    const bottom = rowTop + rowHeight + padBelow;
+    const lastOffset = Math.max(0, this.contentHeight - visible);
+    const maxOffset = Math.min(lastOffset, top);
+    const minOffset = Math.max(0, bottom - visible);
+    let mode = align;
+    if (mode === "smart") {
+      const near = scrollOffset >= minOffset - viewport && scrollOffset <= maxOffset + viewport;
+      mode = near ? "auto" : "center";
+    }
+    switch (mode) {
+      case "start":
+        return maxOffset;
+      case "end":
+        return minOffset;
+      case "center": {
+        const middle = Math.round(minOffset + (maxOffset - minOffset) / 2);
+        /* FixedSizeList snaps to the top when centering would leave less than
+           half a viewport above; VariableSizeList doesn't. */
+        if (typeof this.host.props.rowHeight !== "function" && middle < Math.ceil(viewport / 2)) {
+          return 0;
+        }
+        return Math.max(0, Math.min(lastOffset, middle));
+      }
+      default:
+        if (scrollOffset >= minOffset && scrollOffset <= maxOffset) return scrollOffset;
+        return scrollOffset < minOffset ? minOffset : maxOffset;
+    }
   }
 
   get contentHeight(): number {
