@@ -36,6 +36,29 @@ export function useSimpleTree<T>(initialData: readonly T[], options: UseSimpleTr
     onChange?.(next);
   };
 
+  /* dragIds follow selection (click) order, so put them back in tree order
+     before moving: compare each row's child-index path from the root. */
+  const inTreeOrder = (ids: string[]) => {
+    const pathOf = (id: string) => {
+      const path: number[] = [];
+      let node = tree.find(id);
+      while (node && node.hasParent()) {
+        path.unshift(node.childIndex);
+        node = node.parent;
+      }
+      return path;
+    };
+    const paths = new Map(ids.map((id) => [id, pathOf(id)]));
+    return [...ids].sort((a, b) => {
+      const pa = paths.get(a)!;
+      const pb = paths.get(b)!;
+      for (let i = 0; i < Math.min(pa.length, pb.length); i++) {
+        if (pa[i] !== pb[i]) return pa[i] - pb[i];
+      }
+      return pa.length - pb.length;
+    });
+  };
+
   const onMove: MoveHandler<T> = (args: {
     dragIds: string[];
     parentId: null | string;
@@ -46,7 +69,7 @@ export function useSimpleTree<T>(initialData: readonly T[], options: UseSimpleTr
        lands at `index`, and the next one follows it: one slot later, unless
        the row it displaced sat before the slot (which closes up behind it). */
     let index = args.index;
-    for (const id of args.dragIds) {
+    for (const id of inTreeOrder(args.dragIds)) {
       const src = tree.find(id);
       const dest = args.parentId ? tree.find(args.parentId) : tree.root;
       const leavesGapBefore = !!src && !!dest && src.parent === dest && src.childIndex < index;

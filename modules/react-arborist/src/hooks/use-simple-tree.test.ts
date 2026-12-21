@@ -132,6 +132,30 @@ describe("useSimpleTree onMove keeps the dragged rows in order", () => {
     expect(moveTo(["a", "d"], 2)).toEqual(["b", "a", "d", "c"]);
   });
 
+  test("rows selected out of tree order still land in tree order", () => {
+    expect(moveTo(["d", "c"], 0)).toEqual(["c", "d", "a", "b"]);
+    expect(moveTo(["d", "a"], 2)).toEqual(["b", "a", "d", "c"]);
+  });
+
+  test("a nested row selected first still lands after an earlier top-level row", () => {
+    const data = [
+      { id: "a", name: "a" },
+      { id: "f", name: "f", children: [{ id: "x", name: "x" }] },
+      { id: "b", name: "b" },
+    ];
+    const { result } = renderHook(() => useSimpleTree(data));
+    act(() =>
+      result.current[1].onMove({
+        dragIds: ["x", "a"],
+        parentId: null,
+        index: 3,
+        dragNodes: [] as any,
+        parentNode: null,
+      }),
+    );
+    expect(result.current[0].map((n: any) => n.id)).toEqual(["f", "b", "a", "x"]);
+  });
+
   test("moving two rows into a folder keeps their order", () => {
     const data = [
       { id: "f", name: "f", children: [{ id: "x", name: "x" }] },
