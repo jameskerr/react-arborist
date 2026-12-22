@@ -36,13 +36,47 @@ export function useSimpleTree<T>(initialData: readonly T[], options: UseSimpleTr
     onChange?.(next);
   };
 
+  /* dragIds follow selection (click) order and can name ids that are no
+     longer in the tree, so drop those and put the rest back in tree order
+     before moving: compare each row's child-index path from the root. */
+  const inTreeOrder = (ids: string[]) => {
+    const paths = new Map<string, number[]>();
+    for (const id of ids) {
+      let node = tree.find(id);
+      if (!node) continue;
+      const path: number[] = [];
+      while (node && node.hasParent()) {
+        path.unshift(node.childIndex);
+        node = node.parent;
+      }
+      paths.set(id, path);
+    }
+    return [...paths.keys()].sort((a, b) => {
+      const pa = paths.get(a)!;
+      const pb = paths.get(b)!;
+      for (let i = 0; i < Math.min(pa.length, pb.length); i++) {
+        if (pa[i] !== pb[i]) return pa[i] - pb[i];
+      }
+      return pa.length - pb.length;
+    });
+  };
+
   const onMove: MoveHandler<T> = (args: {
     dragIds: string[];
     parentId: null | string;
     index: number;
   }) => {
-    for (const id of args.dragIds) {
-      tree.move({ id, parentId: args.parentId, index: args.index });
+    /* args.index counts the destination's children with the dragged rows still
+       in place, and tree.move() inserts before it removes. Each row therefore
+       lands at `index`, and the next one follows it: one slot later, unless
+       the row it displaced sat before the slot (which closes up behind it). */
+    let index = args.index;
+    for (const id of inTreeOrder(args.dragIds)) {
+      const src = tree.find(id);
+      const dest = args.parentId ? tree.find(args.parentId) : tree.root;
+      const leavesGapBefore = !!src && !!dest && src.parent === dest && src.childIndex < index;
+      tree.move({ id, parentId: args.parentId, index });
+      if (!leavesGapBefore) index++;
     }
     commit();
   };

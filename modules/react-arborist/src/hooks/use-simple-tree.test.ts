@@ -97,3 +97,86 @@ describe("useSimpleTree onChange fires on mutations with the latest data (#302)"
     expect(onChange.mock.calls[0][0]).toHaveLength(3);
   });
 });
+
+describe("useSimpleTree onMove keeps the dragged rows in order", () => {
+  const initial = [
+    { id: "a", name: "a" },
+    { id: "b", name: "b" },
+    { id: "c", name: "c" },
+    { id: "d", name: "d" },
+  ];
+
+  function moveTo(dragIds: string[], index: number, parentId: string | null = null) {
+    const { result } = renderHook(() => useSimpleTree(initial.map((n) => ({ ...n }))));
+    act(() =>
+      result.current[1].onMove({
+        dragIds,
+        parentId,
+        index,
+        dragNodes: [] as any,
+        parentNode: null,
+      }),
+    );
+    return result.current[0].map((n: any) => n.id);
+  }
+
+  test("moving two rows up keeps their order", () => {
+    expect(moveTo(["c", "d"], 0)).toEqual(["c", "d", "a", "b"]);
+  });
+
+  test("moving two rows down keeps their order", () => {
+    expect(moveTo(["a", "b"], 3)).toEqual(["c", "a", "b", "d"]);
+  });
+
+  test("moving rows from both sides of the slot keeps their order", () => {
+    expect(moveTo(["a", "d"], 2)).toEqual(["b", "a", "d", "c"]);
+  });
+
+  test("rows selected out of tree order still land in tree order", () => {
+    expect(moveTo(["d", "c"], 0)).toEqual(["c", "d", "a", "b"]);
+    expect(moveTo(["d", "a"], 2)).toEqual(["b", "a", "d", "c"]);
+  });
+
+  test("ids that are not in the tree are skipped", () => {
+    expect(moveTo(["z", "c", "a"], 0)).toEqual(["a", "c", "b", "d"]);
+  });
+
+  test("a nested row selected first still lands after an earlier top-level row", () => {
+    const data = [
+      { id: "a", name: "a" },
+      { id: "f", name: "f", children: [{ id: "x", name: "x" }] },
+      { id: "b", name: "b" },
+    ];
+    const { result } = renderHook(() => useSimpleTree(data));
+    act(() =>
+      result.current[1].onMove({
+        dragIds: ["x", "a"],
+        parentId: null,
+        index: 3,
+        dragNodes: [] as any,
+        parentNode: null,
+      }),
+    );
+    expect(result.current[0].map((n: any) => n.id)).toEqual(["f", "b", "a", "x"]);
+  });
+
+  test("moving two rows into a folder keeps their order", () => {
+    const data = [
+      { id: "f", name: "f", children: [{ id: "x", name: "x" }] },
+      { id: "a", name: "a" },
+      { id: "b", name: "b" },
+    ];
+    const { result } = renderHook(() => useSimpleTree(data));
+    act(() =>
+      result.current[1].onMove({
+        dragIds: ["a", "b"],
+        parentId: "f",
+        index: 0,
+        dragNodes: [] as any,
+        parentNode: null,
+      }),
+    );
+    expect(result.current[0].map((n: any) => n.id)).toEqual(["f"]);
+    expect(result.current[0][0].children!.map((n: any) => n.id)).toEqual(["a", "b", "x"]);
+  });
+});
