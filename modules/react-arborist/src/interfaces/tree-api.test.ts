@@ -304,6 +304,26 @@ describe("onSelect fires exactly once per selection method (#332)", () => {
   });
 });
 
+describe("selectContiguous without a usable anchor", () => {
+  test("selects the row and extends from it when nothing was selected", () => {
+    const api = setupApi({ data: rowData });
+    api.selectContiguous("b");
+    expect(Array.from(api.selectedIds)).toEqual(["b"]);
+    api.selectContiguous("c");
+    expect(Array.from(api.selectedIds)).toEqual(["b", "c"]);
+  });
+
+  test("does not select from the top when the anchor is in a closed folder", () => {
+    const data = [{ id: "a" }, { id: "b", children: [{ id: "b1" }] }, { id: "c" }, { id: "d" }];
+    const api = setupApi({ data });
+    api.select("b1");
+    api.close("b");
+    api.update(api.props);
+    api.selectContiguous("d");
+    expect(Array.from(api.selectedIds)).toEqual(["b1", "d"]);
+  });
+});
+
 describe("scrollTo brings a deeply nested node into view horizontally (#220)", () => {
   // A folder tree where "deep" sits at level 2 (indented 2 * 24 = 48px).
   const nestedData = [{ id: "root", children: [{ id: "mid", children: [{ id: "deep" }] }] }];
