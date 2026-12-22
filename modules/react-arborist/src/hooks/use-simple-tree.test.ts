@@ -137,6 +137,10 @@ describe("useSimpleTree onMove keeps the dragged rows in order", () => {
     expect(moveTo(["d", "a"], 2)).toEqual(["b", "a", "d", "c"]);
   });
 
+  test("ids that are not in the tree are skipped", () => {
+    expect(moveTo(["z", "c", "a"], 0)).toEqual(["a", "c", "b", "d"]);
+  });
+
   test("a nested row selected first still lands after an earlier top-level row", () => {
     const data = [
       { id: "a", name: "a" },

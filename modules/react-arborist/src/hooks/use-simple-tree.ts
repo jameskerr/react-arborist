@@ -36,20 +36,22 @@ export function useSimpleTree<T>(initialData: readonly T[], options: UseSimpleTr
     onChange?.(next);
   };
 
-  /* dragIds follow selection (click) order, so put them back in tree order
+  /* dragIds follow selection (click) order and can name ids that are no
+     longer in the tree, so drop those and put the rest back in tree order
      before moving: compare each row's child-index path from the root. */
   const inTreeOrder = (ids: string[]) => {
-    const pathOf = (id: string) => {
-      const path: number[] = [];
+    const paths = new Map<string, number[]>();
+    for (const id of ids) {
       let node = tree.find(id);
+      if (!node) continue;
+      const path: number[] = [];
       while (node && node.hasParent()) {
         path.unshift(node.childIndex);
         node = node.parent;
       }
-      return path;
-    };
-    const paths = new Map(ids.map((id) => [id, pathOf(id)]));
-    return [...ids].sort((a, b) => {
+      paths.set(id, path);
+    }
+    return [...paths.keys()].sort((a, b) => {
       const pa = paths.get(a)!;
       const pb = paths.get(b)!;
       for (let i = 0; i < Math.min(pa.length, pb.length); i++) {
