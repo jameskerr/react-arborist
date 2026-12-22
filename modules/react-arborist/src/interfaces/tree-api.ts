@@ -504,9 +504,13 @@ export class TreeApi<T> {
     const id = this.identify(identity);
     this.dispatch(focus(id));
     if (this.get(id)?.isSelectable) {
-      const { anchor, mostRecent, ids: prevIds } = this.state.nodes.selection;
+      const { anchor: prevAnchor, mostRecent, ids: prevIds } = this.state.nodes.selection;
       const ids = new Set(prevIds);
-      for (const n of this.nodesBetween(anchor, mostRecent)) ids.delete(n.id);
+      const hasAnchor = this.get(prevAnchor) !== null;
+      const anchor = hasAnchor ? prevAnchor : id;
+      if (hasAnchor) {
+        for (const n of this.nodesBetween(anchor, mostRecent)) ids.delete(n.id);
+      }
       const selectableNodes = this.filterSelectableNodes(
         this.nodesBetween(anchor, this.identifyNull(id)),
       );
